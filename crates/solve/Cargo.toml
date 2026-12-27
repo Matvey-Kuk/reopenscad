@@ -1,0 +1,11 @@
+[package]
+name = "reopenscad-solve"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[[bin]]
+name = "t0"
+path = "src/bin/t0.rs"

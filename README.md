@@ -1,241 +1,410 @@
 # ReOpenSCAD
 
-As SaaS: [reopenscad.com](https://reopenscad.com)
+![Describe a part. Your agent builds it with the reopenscad commands. You watch it in your browser, on the ReOpenSCAD server on your computer. Screenshots from the viewer: a hand-cranked fan with a 5:1 gearbox, the strength simulation and the lightened shape of its crank arm, and the air drawn through its duct.](docs/hero-b.png)
 
-OpenSCAD in the browser, rebuilt from scratch — a modern web workbench on top
-of an independent Rust geometry engine. No OpenSCAD binary, no OpenSCAD
-WebAssembly, no OpenSCAD source code: the lexer, parser, evaluator, CSG kernel
-and exporters in this repository were all written here.
+A local CAD tool for people who design with an AI agent.
 
-![The ReOpenSCAD workbench: objects panel, code editor, and a 3D view of a threaded container and its lid](docs/screenshot.png)
+You describe a part. The agent writes it as code, builds it and checks it from the command line. You watch the model in a browser and pin comments to it.
 
-## What it does
+It is for printable, mechanical parts: cases, lids, brackets, threads, and parts rebuilt from a 3D scan.
 
-Everything the desktop application does with a `.scad` file, minus the parts a
-web app has no business keeping: no menu bar, no tabs, no file name. The
-design *is* the document.
 
-The site opens on a landing page: a new-design button, the MCP endpoint to
-copy, a public count of designs created (all time and last 24 hours, from
-`GET /api/stats`), the designs this browser has opened, and a catalogue of
-thirty printable models in eight categories — Gridfinity, IKEA SKÅDIS,
-openGrid/Multiboard, threads, DIN rail, maker hardware, hinged boxes and
-lettering — each one parametric, each one rendered into its own preview by the
-app's own viewer, each opening as a new design. They live in
-[`web/examples/`](web/examples/) as real `.scad` files, compiled by the test
-suite and checked against the OpenSCAD binary, not as strings in a bundle.
+## How to install
 
-It also does a few things the original does not:
+Copy this prompt and give it to your agent:
 
-* **Objects panel.** Every top-level solid listed on the left, each one able to
-  be hidden on its own.
-* **Temporary STL reference.** A design can hold one uploaded STL, for rebuilding
-  it as real SCAD. It is deleted 3 hours after upload, and a design still
-  importing it stops rendering; remove it to upload another. Agents get the
-  workflow from `get_reverse_engineering_guide`.
-* **Print orientation in the file.** Each part's bed orientation is a comment
-  line OpenSCAD ignores — `// @print <object> rotate=[x, y, z]` or
-  `// @print <object> face=-z|+x|...|[nx, ny, nz]` (the outward normal of the
-  face that goes down; the part then drops onto z = 0) — so it travels with
-  the single file. The objects panel tags oriented parts.
-* **Intersection and clearance checking.** Find where parts collide, or where
-  they are closer than a fabrication tolerance (0.2 mm by default), and see
-  exactly where.
-* **Compare parts.** Pick two parts and see where they differ as a heatmap on
-  the model.
-* **An MCP server.** 46 tools that let an AI agent create a design,
-  find its way around a long source (`list_modules` outline, `get_design_code`
-  grep and line ranges with long data lines elided), patch it (search/replace
-  edits, line ranges, or a parameter block via `set_parameters`), place
-  printable lettering with `set_text` (fit to a box, hairlines thickened to a
-  minimum stroke, gaps kept open, written as a block later calls replace),
-  export, and hand back an editable or
-  read-only link. What an agent works on is always what the person sees: every
-  change is a saved revision with a name (`revisionName`, at most 40 characters)
-  that the open browser renders at once, listed in the Revisions panel and by
-  `list_revisions`; `restore_revision` copies an old one on top as a new one, so
-  history is never rewritten. A design keeps its last 200 revisions (and at most
-  4 MiB of history). Analysis reads the current revision only:
-  `evaluate` (with `code` or `edits`, a `revisionName` and `expectedRevision` it
-  saves a new revision first; one call, one compile: per-object measurements, every pairwise
-  intersection against the tolerance, computed variable values, every
-  assert's margin, a verdict separating "compiled" from "printable" with a
-  warning for every object that is not a closed solid, optionally a PNG, and
-  the diagnostics),
-  `render_image` (PNG with named or explicit camera, per-object visibility and
-  colours, section plane), `list_design_objects`, `measure` (exact bounds,
-  volume, area, components, watertight/manifold/winding, distances, unions of
-  objects, opt-in wall-thickness (inscribed-ball estimate that finds oblique
-  ligaments, sampled densely only next to creases, refined around each thin
-  spot and reported as thin regions with location, minimum and area, plus a
-  dense probe at a point), overhang and sharp-edge checks),
-  `check_intersections` (exact clearance, overlap volume and where it is,
-  intended contact), `check_insertion` (can one
-  object travel a translation path past the others: exact swept-volume
-  clearance plus conservative advancement to the first contact, so no contact
-  is missed; reports the collision point, penetration, minimum clearance and
-  the first pose below tolerance), `diff` (what changed
-  geometrically between two stored revisions, with a one-line summary and clearance
-  before/after) and `get_parameters`. For printing, `set_print_orientation`
-  writes a part's `// @print` line (a `describe_geometry` lay-flat candidate,
-  a face, or rotate angles) as a revision, `get_print_layout` reports each
-  part's size and bed contact once oriented plus an automatic packing on the
-  plate (the `plate` argument, or the stored value if there is one, otherwise a
-  256 mm bed; plates needed, overflow), and `export_print_parts` returns,
-  in one call, a download URL per part (oriented, on z = 0) and per plate
-  (3MF). Replies are compact by default
-  (`verbose: true` for full records). The analysis tools
-  are also HTTP endpoints — per design under
-  `/api/designs/{id}/{evaluate,objects,measure,intersections,image,diff,parameters,print-layout}`.
-  The design
-  export route takes `print=1` (each object in its print orientation on
-  z = 0) and `layout=1&sheet=N` (one plate of the layout; `printer=<plate id>`,
-  `spacing=<mm>`). The browser
-  picks up an agent's edits live and highlights only the lines that changed,
-  even when the agent rewrites the whole file.
+```
+Install ReOpenSCAD on this machine. This needs a coding agent that runs commands on my own
+computer. If you run code in a virtual machine, a cloud session or a sandbox (as chat and
+Cowork in the Claude app do), stop and tell me so instead of installing.
 
-  Timeouts and retries: a call that runs the evaluator is a job keyed by its
-  tool, arguments, the design's current source and assets. An identical call
-  while it is queued or running attaches to it instead of queuing again, and
-  a successful reply is reused for 3 minutes, so after a client timeout just
-  retry the same call. A replayed write (same `expectedRevision`) returns the
-  original reply rather than a revision conflict. A job whose callers all
-  disconnected keeps running 30 s for a retry to attach
-  (`REOPENSCAD_JOB_ORPHAN_GRACE_MS`), then stops and frees its slot.
-  `jobs` (`designId`, optional `cancel: <job id>`) lists a design's queued,
-  running and recent jobs and cancels one; `notifications/cancelled` naming
-  the call's request id withdraws it too. Writes validate by evaluating the
-  source without meshing; the object list in a write reply is meshed within
-  10 s (`REOPENSCAD_WRITE_OBJECTS_BUDGET_MS`), past which the reply says
-  `objectsStatus: "pending"` and `evaluate` does the meshing.
-* **Comments on the model, for the agent.** Click a point on the 3D view and
-  pin a comment; the agent reads it with `list_feedback` (point, normal,
-  object, source line, revision; optionally long-polling for new ones) and
-  answers with `resolve_feedback`. When the agent cannot tell which feature
-  you mean, `request_pointing` switches the open tab into comment mode with a
-  one-line hint ("Show the agent where: the edge that needs a chamfer") and
-  returns the pin you place, which answers the request and ends comment mode. Editable links only; read-only links never
-  see comments.
-
-Export is STL, 3MF, STEP, OBJ, OFF or GLB, plus a PNG of the view. A
-multi-object export keeps every top-level object as its own named, coloured
-body in one file rather than unioning them, so a slicer can assign a filament
-per part. A single-object export keeps that object's name too (the 3MF
-object, the GLB node and material, the STEP solid).
-
-## Running it
-
-```sh
-cargo run --manifest-path web/backend/Cargo.toml --release
+1. Make sure git and Rust (cargo) are installed. If cargo is missing, install Rust from https://rustup.rs.
+2. Clone the repo: git clone https://github.com/Matvey-Kuk/reopenscad ~/.reopenscad
+   If ~/.reopenscad already exists, run git pull in it instead.
+3. Build and install the binary: cargo install --path ~/.reopenscad/crates/cli --locked
+4. Check that `reopenscad` runs from any folder. If it is not found, add ~/.cargo/bin to PATH
+   in my shell profile.
+5. Run `reopenscad guide` and read it. From now on, use reopenscad for every CAD task I give you.
 ```
 
-Then open <http://127.0.0.1:5180>. That is the whole setup — the default build
-has no dependencies beyond `serde`, and designs go to local JSON files.
 
-For Docker, Postgres-backed storage and Cloud Run, see
-[`web/README.md`](web/README.md) and [`web/DEPLOY.md`](web/DEPLOY.md).
+## Principles
 
-## The geometry engine
+- **The file is the design.** Plain text on your disk, versioned with git. No accounts, no uploads, no database.
+- **The CLI is the agent's interface.** It works without the server, and its output is short enough to read.
+- **Checked, not assumed.** Clearances, walls and scan accuracy are measured on the finished mesh. A nominal 0.35 mm gap can be half that once curves become facets.
+- **No outside tools.** An agent never needs Python or a geometry library to design, measure or check a part. If something can't be computed, the agent says so, and that is a gap to fix here.
 
-An exact polyhedral CSG kernel: solids are polygon soups with exact planes,
-booleans are computed by BSP classification rather than by sampling a distance
-field, and every output edge is the exact intersection of two input planes.
-Sharp edges survive exactly, and a swept wall that is not flat — a twisted
-extrusion, a revolve — is split rather than fitted to a plane it does not lie
-in.
+## Example
 
-`text()` fills glyph outlines from fonts bundled with the engine — Liberation
-Sans, Serif and Mono, plus the Dancing Script and Great Vibes script faces —
-rather than from whatever FreeType finds installed, so the same source renders
-identically on every machine. `font` takes OpenSCAD's fontconfig syntax;
-common system names (Arial, Times, Courier) map to their metric-compatible
-Liberation faces, and anything unknown falls back to Liberation Sans with a
-warning. `get_supported_scad` lists the bundled faces.
+```reopenscad
+// Requirements: plug-in lid for the sensor case, PETG, 0.4 mm nozzle.
+// Decisions: 0.3 mm gap, because 0.2 mm was too tight in the first print.
 
-It is held to OpenSCAD's own answers. Three corpora of `.scad` sources are
-checked in alongside binary STL goldens that the OpenSCAD binary rendered from
-them, and the tests compare what survives a different triangulation — volume,
-surface area, watertightness, component count:
+wall = 2;
+fit  = 0.3;
+size = [80, 50, 30];
 
-| | What it is | Where |
-| --- | --- | --- |
-| OpenAPPA | Smooth organic geometry the kernel already reproduced | `web/backend/tests/fixtures/openappa/` |
-| Hard geometry | Near-tangent unions and sliver faces that used to break it | `web/backend/tests/fixtures/hard-geometry/` |
-| Language | Modules and semantics from the language coverage audit | `web/backend/tests/fixtures/language/` |
+module case() difference() {
+    cube(size);
+    translate([wall, wall, wall]) cube([size.x - 2*wall, size.y - 2*wall, size.z]);
+}
 
-OpenAPPA and hard geometry come out closed, with volume and surface area matching
-to eight or nine significant figures. The hard-geometry fixtures each record the defect they
-caught; their [README](web/backend/tests/fixtures/hard-geometry/README.md) is
-the best account of how the kernel actually behaves.
+module lid() {
+    translate([0, 0, size.z]) cube([size.x, size.y, wall]);
+    translate([wall + fit, wall + fit, size.z - 4])
+        cube([size.x - 2*(wall + fit), size.y - 2*(wall + fit), 4]);
+}
 
-```sh
-cargo test --manifest-path web/backend/Cargo.toml   # engine and server
-npm --prefix web test                               # frontend contracts
+part("Case") case();
+part("Lid", print=[180, 0, 0]) lid();
+
+check(travel("Lid", [0, 0, 20]) >= 20, "lid lifts off");
+check(thickness("Case") >= 1.6, "walls are printable");
 ```
 
-### ReOpenSCAD extensions
+```
+$ reopenscad check case.reopenscad
+PASS  2 parts, 2 of 2 checks passed, 0.1 s
+```
 
-One module exists here and not in OpenSCAD:
+## Files
+
+| File | Holds |
+|---|---|
+| `name.reopenscad` | The design |
+| `name.measure.reopenscad` | Repeatable measurements of it |
+| `name.comments.json` | Comments pinned in the viewer |
+
+`include`, `use` and `import` read normal relative paths. `import` supports STL, 3MF, OBJ, SVG and DXF. A design starts with a comment giving its requirements and decisions, so a new agent can continue from the file alone.
+
+## Language
+
+The syntax follows OpenSCAD, which agents and many people already know. It is not compatible with `.scad` files. Units are millimetres and degrees, and Z points up.
+
+### Basics
+
+| | |
+|---|---|
+| Values | numbers, strings, `true`/`false`, lists, ranges `[start:step:end]`, records (`fit.rms`), functions, outlines, frames, `undef` |
+| Definitions | `name = value;`, `function f(x, k=2) = ...;`, `module m(x) { ... }`, `component c(x) { ... }`, `children()` |
+| Control | `if`/`else`, `for`, `let`, `a ? b : c`, list comprehensions, recursion |
+| Files | `include <file>` brings in everything; `use <file>` only modules, functions and components |
+| Output | `echo(...)`, `assert(condition, "message")` |
+
+- A name is assigned once per scope.
+- Unknown names, wrong arguments, mismatched types and out-of-range indexes are errors.
+- If a design defines a module or function with a built-in name, the design's version wins.
+
+### Shapes
+
+Sizes that take `r=` or `chamfer=` round or bevel their edges, so simple parts need no extra work.
+
+| 2D | |
+|---|---|
+| `square(size, r=, chamfer=)` | Rectangle, with one value or one per corner |
+| `circle`, `ellipse`, `sector(d, angle)` | |
+| `ngon(n, d=)` or `ngon(n, flats=)` | Regular polygon, such as a nut pocket |
+| `slot(from, to, d)` | Rounded slot |
+| `band(outline, a, b)` | Ring between two offsets of an outline, for grooves, lips and gaskets |
+| `polygon`, `text`, `offset`, `projection` | |
+
+| 3D | |
+|---|---|
+| `cube(size, r=, chamfer=)`, `sphere`, `torus` | |
+| `cylinder(h, d, r=, chamfer=)` | Also cones, or `cylinder(from=, to=, d=)` between two points |
+| `tube(h, d, wall)`, `capsule(from, to, d)`, `wedge(size)` | |
+| `thread(d, pitch, h, fit=)` | Screw thread; `internal=true` for the hole |
+| `pipe(points, d, wall=, bend=)` | Round bar or tube with bent corners |
+| `strut(points, d, wide=, across=)` | Organic bar or rib along a smooth curve, thickness per point |
+| `patch(grid, thickness)` | Smooth freeform surface through a grid of points |
+| `half(frame)` | Everything below a plane. Only for cutting or intersecting. |
+| `polyhedron` | Last resort |
+
+| From 2D to 3D | |
+|---|---|
+| `linear_extrude(h, chamfer=[bottom, top])`, or `fillet=` | Treats the rims, including inside corners |
+| `rotate_extrude(angle)` | |
+| `loft([[z, outline], ...], smooth=)` | Joins outlines at different heights. A frame instead of `z` tilts a section. |
+| `sweep(path) profile();` | Keeps the profile perpendicular to the path, without twist. `helix(d, pitch, turns)` is a ready-made path. |
+| `wrap(d)` | Bends flat geometry around a cylinder, for labels and grips |
+
+| Combine and move | |
+|---|---|
+| `union`, `difference`, `intersection`, `hull`, `minkowski` | |
+| `translate`, `rotate`, `scale`, `multmatrix`, `mirror(v, copy=)` | |
+| `blend(r)` | A union with every inner corner between its children rounded |
+| `shell(wall, open="top")` | Hollows an extrusion or a loft. Any other shape is an error, because hollowing it isn't reliable. |
+| `color` | |
+
+- `$fe` is the largest allowed curve error in mm (default 0.02). `$fn` sets an exact segment count instead.
+- 2D and 3D shapes can't be mixed in one operation. A sweep or pipe that crosses itself is an error.
+- `text` uses system fonts and any script. `textmetrics` returns its size.
+
+There is no general `fillet(edge)`. Mesh edges have no stable identity after a boolean, so a fillet could jump to another edge after a small change.
+
+`use <std>` adds modules written in the language itself: holes with fit presets, matching lips and grooves for lids, gears, knurls and honeycombs.
+
+### Outlines
 
 ```scad
-// The volume a part sweeps while moved along a polyline: the union over
-// segments of minkowski(child, segment), computed exactly.
-sweep_path(points = [[0, 0, 0], [0, -30, 0], [0, -30, -20]]) peg();
+side = outline([
+    [0, 0],
+    corner([80, 0], r=6),
+    corner([80, 30], chamfer=2),
+    arc(through=[40, 42], to=[0, 30])
+]);
+linear_extrude(4) polygon(side);
 ```
 
-Use it to model insertion envelopes and keep-out volumes (subtract it from a
-housing to cut the channel a part slides through). OpenSCAD itself prints
-`WARNING: Ignoring unknown module 'sweep_path'` and draws nothing there, so a
-file that uses it renders differently in OpenSCAD; a module of your own named
-`sweep_path` shadows the extension. `get_supported_scad` lists it under
-`geometry.extensions`.
+- An outline is a value. It works in `polygon`, `band`, `loft` and, with `closed=false`, as a path for `sweep`.
+- `loft` matches outlines corner to corner. Plain point lists must have equal counts and are joined in order.
+- `tangent(circle, circle)` and `intersect(line, line)` return the points that would otherwise need trigonometry. `spline(points)` gives a smooth curve.
 
-Language coverage lives in [`SPEC_LANG.md`](SPEC_LANG.md) and the
-`web/backend/src/engine/spec_*.rs` tests. The remaining parity gaps are
-described in [`web/backend/tests/README.md`](web/backend/tests/README.md).
+### Frames
 
-## Designs
+A frame is a position and an orientation. Anything that needs a location takes one, or a list of them.
 
-A design is one SCAD file with a funny ID in its URL (`/designs/<id>`), and that
-URL is the only credential: anyone holding the link has full read and write.
-There are no accounts.
+```scad
+corners = grid([2, 2], [70, 40]);        // four frames, centred
+place(corners) cylinder(h=6, d=5);       // four copies
+```
 
-Designs used to be called workspaces. Links and integrations from before the
-rename keep working: `/workspaces/<id>` redirects to `/designs/<id>`, every
-`/api/designs/...` route is also served at `/api/workspaces/...`, the old MCP
-tool names (`create_workspace`, `update_workspace_code`, ...) and the
-`workspaceId` argument are accepted as deprecated aliases, and the browser
-moves its recents and cached sources to the new storage keys on first load.
+- `frame(origin, rotate)` makes one. `grid`, `around(n, d)` and `along(path, n)` return lists.
+- `place(f)` puts geometry there. `apply(f, point)` converts a point.
+- `attach(a, to=b)` moves geometry so that its frame `a` lands on frame `b`.
 
-**Share** offers two links. The one in the address bar is a capability to
-*edit* — there is no login, so handing it over hands over write access. The
-read-only link is an independent random token the server maps to the design
-in one direction only: a holder cannot derive the editable link from it, which
-is what makes it safe to paste where the editable one would not be. A read-only
-view can render and export, and can copy the source into a design of its own.
+### Components
 
-Designs are kept indefinitely — nothing expires on a clock. The one limit is
-capacity: a deployment holds a bounded number of them (512 by default; the
-Postgres store can be raised with `REOPENSCAD_MAX_WORKSPACES`, the local-file
-store is fixed at 512), and when it is full the least recently touched one
-goes. On a shared instance that is somebody else's, so keep the
-authoritative copy of anything you care about in a local `.scad` file.
+A component bundles dimensions, frames and shapes. Everything it defines can be read from outside:
 
-Every design this browser has opened is listed on the
-landing page, newest first, with a thumbnail of its last render. That list lives in
-the browser, not on the server — there are no accounts, so there is nobody to
-attribute it to — and removing an entry from it does not touch the design.
+```scad
+component hinge(width, d=5) {
+    axis = frame([0, 0, d], [0, 90, 0]);
+    pin_d = d - 0.4;
+    module leaf() { ... }
+    module pin()  { ... }
+}
 
-## Independence and attribution
+h = hinge(40);
+place(rim) h.leaf();
+echo(h.pin_d);
+```
 
-ReOpenSCAD is an independent reimplementation and is not affiliated with,
-sponsored by, or endorsed by the OpenSCAD project. It implements the OpenSCAD
-language and contains no OpenSCAD source code.
+Other parts attach to `h.axis`, not to a copied number. Frames come from parameters, never from built geometry, so nothing becomes circular.
 
-OpenSCAD itself is a separate project, licensed GPL-2.0-or-later and copyright
-its authors. It lives at <https://openscad.org> and
-<https://github.com/openscad/openscad>.
+### Parts
 
-This project's own code is licensed under the **GNU General Public License,
-version 3 or later** — see [`LICENSE`](LICENSE). The bundled fonts keep the SIL
-Open Font License: see [`web/backend/src/engine/fonts/`](web/backend/src/engine/fonts/).
+```scad
+part("Lid", print=[180, 0, 0]) lid();
+part("Sensor", ref=true) sensor();      // checked against, never exported
+```
+
+- Names are unique; in a loop, use `str("Clip ", i)`. Parts can sit in modules, loops and transforms, but not inside a boolean or another part.
+- Geometry outside any part is an error once a file uses `part`. A file with no parts is one part.
+- `print` rotates the part for printing, then drops it onto the bed.
+
+### Joints
+
+One joint describes everything a connection does to the parts it touches:
+
+```scad
+joint("Lid screws", at=corners) {
+    add("Case") cylinder(h=12, d=8);
+    cut("Case") thread(d=3, pitch=0.5, h=10, internal=true);
+    cut("Lid")  translate([0, 0, 12]) cylinder(h=5, d=3.4);
+}
+```
+
+Move `corners` and the boss, thread and hole move together.
+
+- A finished part is its own geometry, plus everything joints add, minus everything they cut. The order of joints doesn't matter.
+- Joints use assembly coordinates and apply before any state moves a part.
+- Naming a missing part or a `ref` part is an error.
+
+### States
+
+A state is another arrangement of the same parts:
+
+```scad
+state("open")  move("Lid", around=h.axis, angle=110);
+state("apart") { move("Lid", [0, 0, 40]); hide("Sensor"); }
+
+check(gap("Lid", "Case") >= 0.2, "opens freely", state="open");
+```
+
+- Without a state, parts are in the `assembled` one. Checks use it unless they name another.
+- `check(overlaps() == 0, "nothing overlaps")` tests every pair of parts in every state.
+- Assembly order is checked the same way: hide the parts that aren't fitted yet, then test `travel`.
+
+### Splitting
+
+```scad
+split("Body", at=frame([0, 0, 0], [0, 90, 0]), pins=2, fit=0.2,
+      print=[[0, 90, 0], [0, -90, 0]]);
+```
+
+This cuts a part along a frame's XY plane, or several, and adds alignment pins and holes. Pieces are named `Body 1` and `Body 2`. They are exported and tested against the printer separately, while assembly checks still see the whole body. If the cut face has no room for the pins, the build fails.
+
+### Checks
+
+`check(condition, "message", state=)` saves its expression and the variables in scope, then evaluates it once the whole assembly is built. These functions work only in checks, in measurement files and on the command line:
+
+| Function | Result |
+|---|---|
+| `gap(a, b, move=, rotate=)` | Smallest distance in mm; 0 if they touch or overlap. Optionally shifts `a` first, to test play. |
+| `overlap(a, b)` | Shared volume in mm³ |
+| `overlaps(parts=, except=)` | How many pairs of parts share volume, over every state |
+| `travel(part, path, turn=)` | Distance the part moves along the path before it hits another part. Touching is not a hit. `turn` adds rotation in degrees per mm, for threads. |
+| `travel(part, around=, angle=)` | The same for a hinge, in degrees |
+| `thickness(part)` | Thinnest wall in mm, sampled at a stated spacing. Sharp edges are not walls. For a 2D shape, the thinnest stroke. |
+| `overhang(part)` | Unsupported area in print pose, in mm² |
+| `edges(part, angle=60)` | Edges sharper than the angle, with position and length |
+| `deviation(parts, scan, p=95, in=box)` | Distance from scan to model in mm, at percentile `p`. Model areas the scan doesn't cover are listed separately. |
+| `bounds`, `volume`, `area` | Of a part |
+
+- A result is **pass**, **fail** or **unknown**. Unknown means the measurement couldn't be made, for example because the scan file is missing. It never counts as a pass.
+- Only the checks written in the file are run; none is added. `overlaps(except=["Gasket", "Lid"]) == 0` leaves out a pair that is meant to be squeezed.
+- Built geometry can't feed back into dimensions, because that would be circular. To find a good value, try a range from the command line.
+
+### Scans
+
+A scan doesn't change during a build, so a design can measure it:
+
+```scad
+raw  = scan("vat.stl", rotate=[0.4, 0, 91.2], move=[-12.1, 3, 0]);  // rotate, then move
+post = fit_circle(raw, z=40, in=[[105, 80], [135, 110]]);
+
+post_d = 23.4;                                    // the design intent
+check(abs(post_d - post.d) <= 0.1, "post diameter");
+
+part("Scan", ref=true) show(raw);
+```
+
+The dimension stays a readable number, and the check ties it to the evidence.
+
+| | |
+|---|---|
+| Raw data | `section` (outlines), `points`, `ray` (every hit, with surface direction), `heights` (a grid) |
+| Fits | `fit_line`, `fit_plane`, `fit_circle`, `fit_cylinder`, `fit_rrect` (size, corner radius, centre), `fit_poly`, `fit_patch` (a grid for `patch`) |
+
+- Fits take a scan or a list of points, ignore outliers, and return a record that includes `.rms` and `.coverage`.
+- `in=` limits a query to a box.
+- In checks and measurement files, queries also accept a part name, so one feature can be measured the same way on the scan and on the model.
+- If a fit fails or the scan is missing, checks that use the value are unknown. Geometry that uses it fails to build.
+- A scan is never a solid. It can be shown and measured, but not used in a boolean.
+
+### Maths
+
+- **Numbers and vectors:** `abs`, `min`, `max`, `round`, `floor`, `ceil`, `sqrt`, `pow`, `exp`, `ln`, trigonometry, `norm`, `cross`, matrix products.
+- **Lists and text:** `len`, `concat`, `sort`, `sum`, `lookup`, `search`, `str`.
+- **Statistics:** `median`, `mean`, `percentile`, `stddev`, `histogram`.
+- **Solving:** `solve` for linear equations and least squares, `minimize(function, start)` for the rest.
+
+### Measurement files
+
+A measurement file uses the same language, but prints a table instead of building geometry. It sees the design's variables and can query both scans and finished parts.
+
+```scad
+// vat.measure.reopenscad
+function width(t, z) = median([for (y = [-80:10:80])
+    let (h = ray(t, [-200, y, z], [1, 0, 0])) if (len(h) > 1) h[len(h)-1].x - h[0].x]);
+
+for (z = [5, 15, 28])
+    row(str("body width at z=", z), scan=width(raw, z), model=width("Vat", z));
+```
+
+`reopenscad measure vat.reopenscad` runs it and adds a difference column. It can be rerun after every change.
+
+## CLI
+
+No command edits the design. The agent does that with its own tools.
+
+| Command | Purpose |
+|---|---|
+| `check FILE` | Build, validate, find collisions, run checks. The main loop. |
+| `info FILE` | Parts, joints, states, parameters, and modules with line numbers |
+| `measure FILE [EXPR...]` | Run the design's measurement file, or evaluate the given expressions |
+| `render FILE...` | PNG. By default one sheet: isometric, top, front and right, with axes and scale. Also sections, height maps, difference maps, and several models overlaid. |
+| `scan FILE.stl` | Report size, holes and coverage; propose a pose, or level it on surfaces you choose; list planes, cylinders and axes as ready-to-paste code |
+| `compare A B` | Signed deviation, worst places first |
+| `export FILE -o OUT` | STL, 3MF, GLB or STEP, in print pose. STEP has true flat faces, but curves stay faceted. |
+| `open [FILE]` | Start the viewer |
+| `comments FILE` | List, answer and resolve pinned comments |
+| `guide [TOPIC]` | Short language reference and workflows, written for agents |
+
+```sh
+reopenscad check   case.reopenscad -D wall=2.4               # try a value
+reopenscad check   case.reopenscad -D fit=0.1:0.05:0.5       # try a range, get a table of margins
+reopenscad check   case.reopenscad --expr 'lid();'           # build only this; skip the file's checks
+reopenscad measure case.reopenscad 'gap("Case", "Lid")' 'thickness("Lid")'
+reopenscad measure vat.reopenscad --with @HEAD~1             # same table, before and after
+reopenscad render  case.reopenscad --part Lid --view top --cut z=28 -o lid.png
+reopenscad render  case.reopenscad --at "lid lifts off"      # frame a check
+reopenscad render  vat.stl --cut z=0:5:80                    # sheet of sections
+reopenscad render  vat.reopenscad vat.stl --cut y=20         # model and scan overlaid
+reopenscad compare vat.reopenscad#Vat vat.stl --in '[[0,0,0],[40,40,90]]'
+```
+
+**Addresses.** `case.reopenscad#Lid` is one part. `case.reopenscad@HEAD~1` is a git revision.
+
+**Output**
+
+```
+$ reopenscad check case.reopenscad -D wall=1.2
+FAIL  2 parts, 1 of 2 checks passed, 0.1 s
+  fail  walls are printable: thickness 1.2 < 1.6 at [0.6, 25.0, 15.0]   case.reopenscad:23
+```
+
+- The answer comes first. Repeated warnings are merged, and shortened lists say how much was left out.
+- Errors give the source line and, where possible, a point in mm.
+- `--json` is always complete and keeps stable field names. Results go to stdout, progress and diagnostics to stderr.
+- `--part` limits what is shown or exported, and `--state open` picks the arrangement shown. Checks always see the whole assembly.
+- `export` refuses to write if a check fails or is unknown, unless given `--force`. An invalid mesh is never written.
+- Exit codes: 0 pass, 1 a check failed or is unknown, 2 the design did not build, 3 bad usage. A file without checks passes if it builds.
+
+## Reverse engineering
+
+1. Run `scan`. It welds duplicate vertices and drops broken triangles in a cached copy. The original file is not changed, and holes stay open.
+2. **Confirm the pose and coverage with the person before fitting.** Ask which part of the object was scanned. If the pose is unclear, ask them to pin points that should be level.
+3. Look at section sheets and height maps.
+4. Measure each dimension at several places, in the measurement file. Round to the likely design intent, and keep the measurement in a check.
+5. Model one feature at a time, comparing within a box around it.
+6. Read the worst deviations, not only the percentile, which can hide a missing rib.
+
+Never invent surface across a hole in the scan; ask about it. Show the scan in light grey and the model in a strong colour.
+
+## Viewer
+
+`reopenscad open` serves a page on `127.0.0.1`. It watches the files and redraws after each save, so what you see is always the design on disk, never an agent's experiment.
+
+- Parts list, states, section cut, measuring, deviation heatmap.
+- Check results, each linked to its place on the model.
+- Comments pinned to a point on the model. The agent reads them with `comments`.
+- If a save doesn't build, the last good model stays, clearly marked as out of date.
+- No code editor and no parameter panel.
+
+The server checks `Host` and `Origin`, and serves only files the open design uses.
+
+## Printing
+
+`check --printer NAME` tests that every part, or every piece of a split part, fits the bed in print pose. Profiles come from the installed slicer and use the area it really accepts, which can be smaller than advertised. `--slice` confirms by running the slicer.
+
+## Engine
+
+One Rust binary with the viewer built in. The geometry engine is our own: no Manifold, CGAL or OpenSCAD code. No database, no async runtime, no frontend build step.
+
+**Solids** are indexed triangle meshes. Neighbouring triangles share vertices, so they can't drift apart. Every triangle remembers the source line it came from.
+
+**Booleans**
+- Whether a point is above, below or on a plane is decided exactly, using higher precision only when `f64` is too close to call. Rounding can move a new vertex slightly, but can't change how faces connect.
+- Touching and coincident faces always resolve by the same rule, so a design never needs a small offset to work.
+- Every result must be closed, consistently oriented and have a plausible volume. Otherwise the build fails, naming both operands, their source lines, and the joint if there is one.
+
+**Imported meshes and `polyhedron`** must be closed. Otherwise the build fails and names the open edges.
+
+**Measuring.** Lists of numbers are stored compactly, and queries, statistics and fits run in Rust, so measurements can handle millions of points.
+
+## License
+
+GNU General Public License, version 3 or later: see [`LICENSE`](LICENSE). The bundled fonts keep their own license: see [`crates/shapes/fonts`](crates/shapes/fonts/).

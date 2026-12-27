@@ -1,0 +1,196 @@
+// Shared by the two cases in formlabs-studio-1-cases.reopenscad: printed bolts, TPU gasket, washers and
+// feet, warning signs. The two cases use the same bolts, washers, feet and gasket profile.
+// The requirements and decisions are at the top of that file.
+
+petg_case = [0.25, 0.45, 0.65];
+petg_lid  = [0.35, 0.6, 0.8];
+petg_bolt = [0.9, 0.75, 0.2];
+tpu       = [0.95, 0.35, 0.1];
+
+// ---- printing
+line_w  = 0.82;             // 0.8 mm nozzle
+layer_h = 0.4;
+n_thick = 4;                // lines per wall
+
+// ---- case
+case_wall  = n_thick * line_w;
+case_floor = 3.2;
+corner_r   = 12;            // cavity corner
+flange     = 10.4;          // outside the cavity wall
+flange_h   = 10;
+lid_rim    = 20;            // height of the lid
+lid_plate  = 3.2;
+recess     = lid_rim - lid_plate;
+lid_in     = -0.4;          // inner face of the lid rim
+wall_top   = -flange_h - (flange - case_wall);   // where the flange starts to flare, from the seam
+label_depth = 0.8;
+label_font  = "Liberation Sans:style=Bold";
+
+// ---- bolts
+thread_d   = 16;            // major diameter
+thread_p   = 4;
+thread_t   = 1.5;           // thread depth
+thread_gap = 0.45;          // the post's thread is this much larger, on the radius
+thread_play = 0.15;         // the bolt's thread is this much smaller, on the radius
+thread_len = 22;            // engagement in the post
+collar_r   = 13;
+grip_w     = 36;            // handle
+grip_h     = 17;
+grip_t     = 14;
+washer_h   = 2;             // TPU washer, sits in a groove under the bolt collar
+neck_d     = 13;            // floor of that groove; the washer hole is 0.2 larger
+post_r     = 10.9;
+lid_hole_gap = 0.6;         // looser than the thread: all holes have to line up
+grip_z     = lid_rim + washer_h;
+
+// ---- gasket
+groove_in    = 1.24;        // the groove starts this far outside the cavity wall
+groove_w     = 7.3;
+gasket_base  = 1.6;
+gasket_press = 0.05;        // press fit per side
+lip_h        = 3.6;         // free lip height
+lip_lean     = 2.2;         // sideways lean of the lip tip
+squeeze      = 1.2;         // lip compression with the lid closed hard
+lip_t        = 0.9;
+lip_pitch    = 2.2;
+lip_n        = 2;
+groove_depth = gasket_base + lip_h - squeeze;
+
+// ---- feet
+foot_h      = 1.6;          // below the case bottom
+foot_stem_r = 8;            // pocket radius
+foot_pocket = 2;            // pocket depth
+foot_press  = 0.05;         // interference per side
+
+assert(groove_in + groove_w + 1.64 <= flange, "outer groove wall too thin");
+assert(case_floor - foot_pocket >= 1.2, "floor too thin over the foot pockets");
+
+// ---------------------------------------------------------------- shapes
+
+// rounded rectangle by half sizes
+function rrect(x, y, r) = outline([corner([x, y], r=r), corner([-x, y], r=r), corner([-x, -y], r=r), corner([x, -y], r=r)]);
+
+module along_y(y0, y1) translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1 - y0) children();    // 2D is x, z
+module along_x(x0, x1) translate([x0, 0, 0]) rotate([90, 0, 90]) linear_extrude(x1 - x0) children();   // 2D is y, z
+
+// Column around a bolt axis at the origin, running along +X into a wall `l` away.
+// levels: [radius, z]
+module column(l, levels) loft([for (s = levels) [s[1], outline([[l, -s[0]], [l, s[0]],
+    corner([-s[0], s[0]], r=s[0]), corner([-s[0], -s[0]], r=s[0])])]]);
+
+// ---------------------------------------------------------------- printed bolt; z = 0 is the case/lid seam
+
+// Trapezoid thread, 45 degree flanks. Its phase is fixed at z = 0, so bolt and post always mesh.
+_n = 48;                    // points per turn; the corners of the tooth fall on points
+function _tooth(t) = let (u = abs(t - 0.5) * thread_p, c = (thread_p - 2 * thread_t) / 4) min(thread_t, max(0, u - c));
+module bolt_thread(gap, z0, z1) translate([0, 0, z0]) rotate(360 * z0 / thread_p)
+    linear_extrude(z1 - z0, twist = -360 * (z1 - z0) / thread_p, slices = round((z1 - z0) / thread_p * _n))
+        polygon([for (i = [0 : _n - 1]) let (r = thread_d / 2 - _tooth(i / _n) + gap) [r * cos(360 * i / _n), r * sin(360 * i / _n)]]);
+
+module _grip2d() hull() {
+    translate([-10, 0]) square([20, 2]);
+    for (x = [-1, 1]) translate([x * (grip_w / 2 - 6), grip_h - 6]) circle(r = 6);
+}
+
+module bolt() {
+    r = thread_d / 2;
+    intersection() {
+        bolt_thread(-thread_play, -thread_len, 1);
+        translate([0, 0, -thread_len]) cylinder(h = 26, d1 = thread_d - 2 * thread_t, d2 = 60);   // tip lead-in
+    }
+    // shank, washer groove, collar
+    rotate_extrude() polygon([[0, 0], [r - thread_t, 0], [r - thread_t, 0.2], [r, 0.2 + thread_t], [r, lid_rim - 0.8], [r - 0.6, lid_rim - 0.2],
+        [neck_d / 2, lid_rim - 0.2], [neck_d / 2, grip_z], [collar_r - 0.6, grip_z], [collar_r, grip_z + 0.6], [collar_r, grip_z + 3], [8.5, grip_z + 8], [0, grip_z + 8]]);
+    // wing handle, bevelled edges, in the plane of the section
+    translate([0, grip_t / 2, grip_z + 2]) rotate([90, 0, 0]) linear_extrude(grip_t, chamfer = 1.2) _grip2d();
+}
+
+// side 1: y > 0, half A, one dot on the glue face; side -1: y < 0, half B, two dots
+module bolt_half(side) difference() {
+    bolt();
+    half(frame([0, 0, 0], [side > 0 ? -90 : 90, 0, 0]));
+    // holes for 1.75 mm filament pins; the one in the thread keeps the tip in line
+    for (p = [[-10, grip_z + 12, 8], [10, grip_z + 12, 8], [0, -12, 6]])
+        translate([p[0], 0, p[1]]) rotate([90, 0, 0]) cylinder(h = p[2], d = 2.4, center = true);
+    for (x = side > 0 ? [0] : [-3, 3]) translate([x, 0, grip_z + 11.3]) rotate([90, 0, 0]) cylinder(h = 1.6, d = 3, center = true);
+}
+
+module washer() rotate_extrude() translate([neck_d / 2 + 0.1, 0])
+    square([collar_r - neck_d / 2 - 0.1, washer_h], chamfer = 0.4);
+
+// Cutters at a bolt axis, z = 0 at the seam
+module post_thread() {
+    bolt_thread(thread_gap, -thread_len - 4, 0.5);
+    translate([0, 0, -2.76]) cylinder(h = 3.36, d1 = 12, d2 = 19.7);   // countersink, no thread crescents on top
+}
+module lid_bolt_hole() let (r = thread_d / 2 + lid_hole_gap) rotate_extrude()
+    polygon([[0, -1], [r + 2, -1], [r + 0.6, 0.4], [r, 1], [r, lid_rim - 0.6], [r + 0.7, lid_rim + 0.1], [r + 0.7, lid_rim + 1], [0, lid_rim + 1]]);
+
+// ---------------------------------------------------------------- TPU foot; z = 0 is the case bottom
+
+module foot() rotate_extrude() let (r = foot_stem_r + foot_press, p = corner_r + case_wall - 1.5, t = foot_pocket - 0.2)
+    polygon([[0, -foot_h], [p - 0.4, -foot_h], [p, -foot_h + 0.4], [p, 0], [r, 0], [r, 0.95], [r + 0.2, 1.25], [r, 1.55], [r - 0.25, t], [0, t]]);
+module foot_socket() rotate_extrude() let (r = foot_stem_r)
+    polygon([[0, -1], [r + 0.3, -1], [r + 0.3, 0], [r, 0.3], [r, 0.9], [r + 0.25, 1.25], [r, 1.6], [r, foot_pocket], [0, foot_pocket]]);
+
+// ---------------------------------------------------------------- what follows the cavity outline
+
+// half: half size of the cavity [x, y]; seam: height of the case/lid seam.
+// Levels are [offset outward from the cavity wall, z].
+component case_kit(half, seam) {
+    outer = [2 * (half.x + flange), 2 * (half.y + flange), seam + lid_rim];
+    feet  = [for (x = [-1, 1], y = [-1, 1]) frame([x * (half.x - corner_r), y * (half.y - corner_r), 0])];   // concentric with the corners
+    // one per wall, on its outer face, X to the right seen from outside, Y up: front, right, back, left
+    label_z = (seam + wall_top) / 2 + 0.5;
+    walls = [for (a = [0 : 90 : 270]) let (d = (a % 180 == 0 ? half.y : half.x) + case_wall)
+        frame([d * sin(a), -d * cos(a), label_z], [90, 0, a])];
+
+    module stack(levels) loft([for (s = levels) [s[1], rrect(half.x + s[0], half.y + s[0], corner_r + s[0])]]);
+
+    // a profile [offset, z] carried round the cavity
+    module around_rim() sweep(outline([[half.x, 0], corner([half.x, half.y], r = corner_r), corner([-half.x, half.y], r = corner_r),
+        corner([-half.x, -half.y], r = corner_r), corner([half.x, -half.y], r = corner_r)])) mirror([0, 1]) children();
+
+    module case_outside() stack([[case_wall - 1.5, 0], [case_wall, 1.5], [case_wall, seam + wall_top],
+        [flange, seam - flange_h], [flange, seam - 0.8], [flange - 0.8, seam]]);
+
+    module lid_shell() difference() {
+        stack([[flange - 0.4, seam], [flange, seam + 0.4], [flange, seam + lid_rim - 2], [flange - 2, seam + lid_rim]]);
+        stack([[lid_in + 0.3, seam - 1], [lid_in + 0.3, seam], [lid_in, seam + 0.3], [lid_in, seam + recess]]);
+        translate([0, 0, seam]) around_rim() let (g = groove_in, h = groove_in + groove_w, d = groove_depth)
+            polygon([[g - 1.3, -1], [h + 1.2, -1], [h, 0.2], [h, d - 1.15], [h + 0.25, d - 0.8], [h, d - 0.45], [h, d],
+                [g, d], [g, d - 0.45], [g - 0.25, d - 0.8], [g, d - 1.15], [g, 0.3]]);
+    }
+
+    // drawn uncompressed: the lip tips reach `squeeze` into the case
+    module gasket() translate([0, 0, seam + groove_depth]) around_rim()
+        let (a = groove_in - gasket_press, b = groove_in + groove_w + gasket_press, z = -gasket_base,
+             c0 = groove_in + groove_w - 1.15 - (lip_n - 1) * lip_pitch)
+        polygon(concat([[a, z + 0.3], [a + 0.3, z]],
+            [for (i = [0 : lip_n - 1]) let (c = c0 + i * lip_pitch)
+                each [[c - 0.475, z], [c - lip_lean - lip_t / 2, z - lip_h], [c - lip_lean + lip_t / 2, z - lip_h], [c + 0.475, z]]],
+            [[b - 0.3, z], [b, z + 0.3], [b, -1.1], [b + 0.2, -0.8], [b, -0.5], [b, -0.3], [b - 0.3, 0],
+             [a + 0.3, 0], [a, -0.3], [a, -0.5], [a - 0.2, -0.8], [a, -1.1]]));
+
+    // engraving cutters: the 2D label is the child
+    module engrave_walls() place(walls) translate([0, 0, -label_depth]) linear_extrude(label_depth + 1) children();
+    module engrave_lid() translate([0, 0, seam + lid_rim - label_depth]) linear_extrude(label_depth + 1) children();
+}
+
+// ---------------------------------------------------------------- signs, 2D, centred
+
+module sign_up() {          // this way up
+    for (x = [-10, 10]) translate([x, 0]) { translate([-2.6, -14]) square([5.2, 22]); polygon([[-8, 6], [8, 6], [0, 21]]); }
+    for (i = [0 : 3]) translate([-19 + i * 10, -21]) square([8, 4]);   // split: no long bridge on the walls
+}
+module sign_no_tilt() {     // crossed-out tilted box
+    difference() { circle(r = 22); circle(r = 18.6); }
+    rotate(-45) square([39, 3.4], center = true);
+    rotate(20) difference() { square([23, 19], center = true); square([17.6, 13.6], center = true); }
+}
+module label_line(t, size, at, turn = 0) translate(at) rotate(turn) text(t, size = size, font = label_font, halign = "center");
+
+// ---------------------------------------------------------------- part names
+
+function bolt_halves(i) = [str("Bolt ", i, " half A"), str("Bolt ", i, " half B")];
+function bolt_set(i) = concat([str("Washer ", i, " TPU")], bolt_halves(i));

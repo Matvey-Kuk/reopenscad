@@ -1,0 +1,37 @@
+// std gear_pair(): two involute gears at the nominal centre distance mesh with the stated
+// backlash and never overlap, whatever the angle.
+use <std>
+
+backlash = 0.2;
+g = gear_pair(m = 2, teeth1 = 16, teeth2 = 24, h = 6, backlash = backlash, bore1 = 5, bore2 = 5);
+flank = backlash / 2 * cos(20);       // play at each flank, measured square to it
+
+echo(distance = g.distance, pinion_d = g.a.outer_d, wheel_d = g.b.outer_d);
+
+// the same pair at four angles of the pinion (its tooth pitch is 22.5 degrees)
+turns = [0, 5, 11.25, 17];
+for (i = [0 : len(turns) - 1]) translate([0, i * 70, 0]) {
+    part(str("Pinion ", i)) g.first(turns[i]);
+    part(str("Wheel ", i)) g.second(turns[i]);
+}
+
+check(g.distance == 40, "centre distance is m * (teeth1 + teeth2) / 2");
+for (i = [0 : len(turns) - 1]) {
+    check(overlap(str("Pinion ", i), str("Wheel ", i)) == 0, str("no overlap at ", turns[i], " degrees"));
+    check(gap(str("Pinion ", i), str("Wheel ", i)) >= flank - 0.03, str("flank play at ", turns[i], " degrees is at least the backlash"));
+    check(gap(str("Pinion ", i), str("Wheel ", i)) <= flank + 0.03, str("flank play at ", turns[i], " degrees is no more than the backlash"));
+}
+
+// a 12-tooth pinion needs a pressure angle of 25 (gear_pair refuses it at 20)
+steep = gear_pair(m = 1.5, teeth1 = 12, teeth2 = 20, h = 5, pressure_angle = 25, backlash = backlash);
+steep_flank = backlash / 2 * cos(25);
+steep_turns = [0, 8, 15, 22];
+for (i = [0 : len(steep_turns) - 1]) translate([80, i * 50, 0]) {
+    part(str("Small pinion ", i)) steep.first(steep_turns[i]);
+    part(str("Small wheel ", i)) steep.second(steep_turns[i]);
+}
+for (i = [0 : len(steep_turns) - 1]) {
+    check(overlap(str("Small pinion ", i), str("Small wheel ", i)) == 0, str("12/20 teeth at 25 degrees: no overlap at ", steep_turns[i]));
+    check(gap(str("Small pinion ", i), str("Small wheel ", i)) >= steep_flank - 0.03, str("12/20 teeth: flank play at ", steep_turns[i], " is at least the backlash"));
+    check(gap(str("Small pinion ", i), str("Small wheel ", i)) <= steep_flank + 0.03, str("12/20 teeth: flank play at ", steep_turns[i], " is no more than the backlash"));
+}

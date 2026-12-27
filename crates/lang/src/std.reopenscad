@@ -1,0 +1,374 @@
+// Standard library: `use <std>`.
+//
+// Conventions
+// - Lengths are mm, angles degrees.
+// - Every hole is a cutter: it enters at z = 0 and goes down into -Z, so a frame whose Z axis
+//   points out of a surface places it. Cutters start 0.01 above z = 0 so the cut is clean.
+// - `fit` is a clearance per side: a number in mm, or "press" (0), "close" (0.1),
+//   "normal" (0.2) or "loose" (0.35). The names suit FDM printing.
+// - Names starting with `_std` are internal.
+
+_std_over = 0.01;
+
+// ---------------------------------------------------------------- fits
+
+// Clearance per side in mm for a fit name; a number is returned as it is.
+function fit_gap(fit = "normal") =
+    is_num(fit) ? assert(fit >= 0, str("a fit is a clearance of 0 or more, got ", fit)) fit :
+    fit == "press" ? 0 :
+    fit == "close" || fit == "snug" ? 0.1 :
+    fit == "normal" ? 0.2 :
+    fit == "loose" ? 0.35 :
+    assert(false, str("unknown fit ", fit, "; use \"press\", \"close\", \"normal\", \"loose\" or a number of mm")) 0;
+
+function _std_polar(r, a) = [r * cos(a), r * sin(a)];
+
+// Round hole for a pin or shaft of diameter d, h deep, with a fit.
+module hole(d, h, fit = "normal")
+    translate([0, 0, -h]) cylinder(h = h + _std_over, d = d + 2 * fit_gap(fit));
+
+// Hexagonal pocket for a nut that measures `flats` across flats, h deep.
+module nut_pocket(flats, h, fit = "normal")
+    translate([0, 0, -h]) linear_extrude(h + _std_over) ngon(6, flats = flats + 2 * fit_gap(fit));
+
+// ---------------------------------------------------------------- screws
+
+// name, d, pitch, clearance hole close/normal/loose (ISO 273 fine/medium/coarse),
+// heat-set insert hole d and insert length, socket head d and height (ISO 4762),
+// countersunk head d (90 degrees), nut across flats and height (ISO 4032)
+_std_screws = [
+    ["M2",   2,   0.4,  2.2, 2.4, 2.6,  3.2,  4.0,   3.8, 2,    4,   4,   1.6],
+    ["M2.5", 2.5, 0.45, 2.7, 2.9, 3.1,  4.0,  5.7,   4.5, 2.5,  5,   5,   2],
+    ["M3",   3,   0.5,  3.2, 3.4, 3.6,  4.0,  5.7,   5.5, 3,    6,   5.5, 2.4],
+    ["M4",   4,   0.7,  4.3, 4.5, 4.8,  5.6,  8.1,   7,   4,    8,   7,   3.2],
+    ["M5",   5,   0.8,  5.3, 5.5, 5.8,  6.4,  9.5,   8.5, 5,    10,  8,   4.7],
+    ["M6",   6,   1,    6.4, 6.6, 7,    8.0,  12.7,  10,  6,    12,  10,  5.2],
+    ["M8",   8,   1.25, 8.4, 9,   10,   9.6,  12.7,  13,  8,    16,  13,  6.8]
+];
+
+function _std_screw_row(size) =
+    let (key = is_num(size) ? str("M", size) : size,
+         found = [for (r = _std_screws) if (r[0] == key) r])
+    assert(len(found) == 1, str("unknown screw size ", size, "; std knows M2, M2.5, M3, M4, M5, M6 and M8, written 3 or \"M3\""))
+    found[0];
+
+function _std_clear_col(fit) =
+    fit == "close" ? 3 : fit == "normal" ? 4 : fit == "loose" ? 5 :
+    assert(false, str("unknown clearance fit ", fit, "; use \"close\", \"normal\" or \"loose\"")) 4;
+
+// A metric screw by nominal size: screw(3) or screw("M3").
+// Fields: d, pitch, close_d, normal_d, loose_d, tap_d, insert_d, insert_l, head_d, head_h,
+// csk_d, nut_flats, nut_h.
+// Cutters, entering at z = 0 and going down:
+//   clearance(h, fit)        through hole the screw passes freely
+//   tap(h)                   core hole for cutting a thread, or for a screw that forms its own
+//   threaded(h, fit)         a modelled internal thread, printable from about M5; pairs with
+//                            bolt(threaded = true)
+//   insert(depth)            hole for a brass heat-set insert
+//   counterbore(h, fit)      clearance hole with a pocket that sinks a socket head flush
+//   countersink(h, fit)      clearance hole with a 90 degree cone for a countersunk head
+//   nut_trap(h, fit)         hexagonal pocket for the nut
+// Solids, for checks and pictures:
+//   bolt(length, head, threaded, fit, lift)
+//                            the screw: head "socket" (above z = 0), "countersunk" (flush) or
+//                            "none"; smooth shank unless threaded = true
+//   nut()                    the nut, standing on z = 0
+component screw(size) {
+    _row = _std_screw_row(size);
+    name = _row[0];
+    d = _row[1];
+    pitch = _row[2];
+    close_d = _row[3];
+    normal_d = _row[4];
+    loose_d = _row[5];
+    tap_d = d - pitch;
+    insert_d = _row[6];
+    insert_l = _row[7];
+    head_d = _row[8];
+    head_h = _row[9];
+    csk_d = _row[10];
+    nut_flats = _row[11];
+    nut_h = _row[12];
+
+    function clearance_d(fit = "normal") = _row[_std_clear_col(fit)];
+
+    module clearance(h, fit = "normal")
+        translate([0, 0, -h]) cylinder(h = h + _std_over, d = clearance_d(fit));
+
+    module tap(h)
+        translate([0, 0, -h]) cylinder(h = h + _std_over, d = tap_d);
+
+    // The helix is in phase at the entry plane z = 0 whatever `h` is, so that a threaded
+    // bolt() meshes with it. Without `fit` the thread's own default clearance applies.
+    module threaded(h, fit = undef)
+        translate([0, 0, -h]) rotate(-360 * h / pitch) thread(d = d, pitch = pitch, h = h + _std_over, fit = fit, internal = true);
+
+    module insert(depth = insert_l + 1)
+        translate([0, 0, -depth]) cylinder(h = depth + _std_over, d = insert_d);
+
+    module counterbore(h, fit = "normal", sink = head_h + 0.2) {
+        assert(h > sink, str("counterbore: the hole is ", h, " deep, but the head alone needs ", sink));
+        translate([0, 0, -h]) cylinder(h = h + _std_over, d = clearance_d(fit));
+        translate([0, 0, -sink]) cylinder(h = sink + _std_over, d = head_d + (clearance_d(fit) - d) + 0.4);
+    }
+
+    module countersink(h, fit = "normal") {
+        hole_d = clearance_d(fit);
+        top_d = csk_d + (hole_d - d);
+        cone = (top_d - hole_d) / 2;
+        assert(h > cone, str("countersink: the hole is ", h, " deep, but the cone alone needs ", cone));
+        translate([0, 0, -h]) cylinder(h = h + _std_over, d = hole_d);
+        translate([0, 0, -cone]) cylinder(h = cone, d1 = hole_d, d2 = top_d);
+        cylinder(h = _std_over, d = top_d);
+    }
+
+    module nut_trap(h = nut_h + 0.2, fit = "normal")
+        translate([0, 0, -h]) linear_extrude(h + _std_over) ngon(6, flats = nut_flats + 2 * fit_gap(fit));
+
+    // Origin under the head: the head occupies z = 0..head_h, the shank runs down to
+    // z = -length. `threaded = true` models the thread; it meshes with threaded() when the
+    // bolt's origin is `lift` mm above the entry plane of that hole (the thickness clamped
+    // under the head): the thread is turned by 360 * lift / pitch to stay in phase.
+    module bolt(length, head = "socket", threaded = false, fit = undef, lift = 0) {
+        if (threaded)
+            translate([0, 0, -length]) rotate(360 * (lift - length) / pitch) thread(d = d, pitch = pitch, h = length, fit = fit);
+        else
+            translate([0, 0, -length]) cylinder(h = length, d = d);
+        if (head == "socket")
+            cylinder(h = head_h, d = head_d);
+        else if (head == "countersunk")
+            translate([0, 0, -(csk_d - d) / 2]) cylinder(h = (csk_d - d) / 2, d1 = d, d2 = csk_d);
+        else
+            assert(head == "none", str("unknown head ", head, "; use \"socket\", \"countersunk\" or \"none\""));
+    }
+
+    module nut()
+        linear_extrude(nut_h) difference() { ngon(6, flats = nut_flats); circle(d = d); }
+}
+
+// ---------------------------------------------------------------- lips and grooves
+
+// A tongue around the rim of one half and the matching groove in the other, from one
+// definition. `outline` is the outer outline of the rim (points or an outline value).
+// The tongue is `w` wide and `h` tall; its outer face is `inset` inside the outline.
+// The groove is wider by `fit` on both sides and deeper by `fit`.
+//   tongue()   solid ring standing on z = 0, to add to the half that carries it
+//   groove()   cutter rising from z = 0, to cut from the half that sits on top
+// Both use the same coordinates: place them with the same transform.
+// Fields: h, w, inset, gap, depth (of the groove).
+component lip(outline, h = 2, w = 1.6, fit = "normal", inset = 1.2, lead = 0.3) {
+    gap = fit_gap(fit);
+    depth = h + gap;
+    _lead = min(lead, w / 2 - 0.1, h / 2);
+
+    module tongue()
+        linear_extrude(h, chamfer = [0, max(_lead, 0)]) band(outline, -inset, -inset - w);
+
+    module groove()
+        translate([0, 0, -_std_over]) linear_extrude(depth + _std_over) band(outline, -inset + gap, -inset - w - gap);
+}
+
+// ---------------------------------------------------------------- hinges
+
+// A barrel hinge that prints flat, in place or with a separate pin.
+// The barrel lies along X, centred on the origin; both leaves lie flat on z = 0 (the print
+// pose): leaf A toward -Y, leaf B toward +Y. `axis` is the pin axis as a frame (its Z runs
+// along +X through [0, 0, d / 2]); a positive angle about it lifts leaf B and folds it over
+// leaf A, 180 degrees and a little more.
+//   width      length of the barrel along X
+//   d          barrel diameter
+//   knuckles   odd number, 3 or more; the outer ones belong to leaf A
+//   fit        clearance per side everywhere the two sides face each other: around the pin,
+//              between knuckles, between a knuckle and the other leaf
+//   leaf, t    length (along Y) and thickness of each leaf plate
+//   captive    true: print in place, the pin is part of leaf A and turns in leaf B.
+//              false: both sides are bored; pin() is a separate part (or a nail, or filament)
+//   pin_size   pin diameter; 0 means d / 2
+//   grip       separate pin only: clearance per side of the pin in leaf A, where it sits tight
+//   leaf_a(), leaf_b()           a whole side: plate and knuckles (and the captive pin on A)
+//   knuckles_a(), knuckles_b()   only the knuckles, to add to your own parts
+//   pin()                        the pin, in place
+// Fields: axis, pin_d, gap (the clearance in mm), segment (length of one knuckle), reach
+// (radius the knuckles sweep about the axis: other geometry of the opposite side must stay
+// further away than reach + gap), span (overall size along Y).
+component hinge(width, d = 6, knuckles = 5, fit = 0.3, leaf = 12, t = 2, captive = true, pin_size = 0, grip = 0.05) {
+    gap = fit_gap(fit);
+    pin_d = pin_size > 0 ? pin_size : d / 2;
+    axis = frame([0, 0, d / 2], [0, 90, 0]);
+    segment = (width - (knuckles - 1) * gap) / knuckles;
+    reach = norm([d / 2 + gap, d / 2]);
+    span = 2 * (d / 2 + gap + leaf);
+    _ok = assert(knuckles >= 3 && knuckles % 2 == 1, str("hinge: `knuckles` must be an odd number of 3 or more, got ", knuckles))
+          assert(gap > 0, "hinge: `fit` must be greater than 0, or the two sides print as one piece")
+          assert(d >= 2 * t, str("hinge: the barrel (d = ", d, ") must be at least twice the leaf thickness (t = ", t, "), or the leaves cannot fold flat onto each other"))
+          assert((d - pin_d) / 2 - gap >= 0.8, str("hinge: a pin of ", pin_d, " leaves a wall of ", (d - pin_d) / 2 - gap, " around it in a barrel of ", d, "; keep 0.8 or more"))
+          assert(segment >= 2, str("hinge: ", knuckles, " knuckles in a width of ", width, " are ", segment, " long each; keep 2 or more"))
+          true;
+
+    function _x0(i) = -width / 2 + i * (segment + gap);
+
+    // Cross-section in (y, z): the barrel and the web that joins it to its plate.
+    module _profile(side)
+        hull() {
+            translate([0, d / 2]) circle(d = d);
+            translate([side > 0 ? 0 : -(d / 2 + gap + _std_over), 0]) square([d / 2 + gap + _std_over, t]);
+        }
+
+    module _knuckle(i, side, bore)
+        translate([_x0(i), 0, 0]) rotate([90, 0, 90]) linear_extrude(segment) difference() {
+            _profile(side);
+            if (bore > 0) translate([0, d / 2]) circle(d = bore);
+        }
+
+    module pin()
+        translate([-width / 2, 0, d / 2]) rotate([0, 90, 0]) cylinder(h = width, d = pin_d);
+
+    module knuckles_a() {
+        for (i = [0 : 2 : knuckles - 1]) _knuckle(i, -1, captive ? 0 : pin_d + 2 * grip);
+        if (captive) pin();
+    }
+
+    module knuckles_b()
+        for (i = [1 : 2 : knuckles - 1]) _knuckle(i, 1, pin_d + 2 * gap);
+
+    module leaf_a() {
+        translate([-width / 2, -(d / 2 + gap + leaf), 0]) cube([width, leaf, t]);
+        knuckles_a();
+    }
+
+    module leaf_b() {
+        translate([-width / 2, d / 2 + gap, 0]) cube([width, leaf, t]);
+        knuckles_b();
+    }
+}
+
+// ---------------------------------------------------------------- gears
+
+function _std_inv(a) = tan(a) - a * PI / 180;
+
+// Half the angle (degrees) a tooth takes at radius r_at.
+function _std_tooth_half(r_at, rb, psi, alpha) =
+    psi + (_std_inv(alpha) - _std_inv(acos(min(1, rb / r_at)))) * 180 / PI;
+
+// Outline of an involute spur gear as a list of points: `m` is the module (pitch diameter
+// = m * teeth), a tooth is centred on +X. `backlash` thins every tooth by half of it,
+// measured along the pitch circle. Flanks follow $fe. No undercut is modelled, so keep
+// 12 teeth or more at a pressure angle of 20.
+function gear_outline(m, teeth, pressure_angle = 20, backlash = 0, clearance = 0.25) =
+    assert(teeth >= 6 && teeth == round(teeth), str("a gear needs a whole number of teeth, 6 or more, got ", teeth))
+    assert(m > 0, "the module `m` must be greater than 0")
+    assert(pressure_angle >= 10 && pressure_angle <= 30, "the pressure angle goes from 10 to 30 degrees")
+    let (r = m * teeth / 2,
+         rb = r * cos(pressure_angle),
+         ra = r + m,
+         rf = r - (1 + clearance) * m,
+         psi = (PI * m / 2 - backlash / 2) / 2 / r * 180 / PI,
+         r0 = max(rb, rf),
+         under = rf < rb,
+         n = min(40, max(3, ceil(2.25 * m / sqrt(8 * r * sin(pressure_angle) * $fe)))),
+         tip_min = 0.05 * m / ra * 180 / PI,
+         rs = [for (i = [0:n]) r0 + (ra - r0) * (i / n) * (i / n)],
+         hs = [for (q = rs) max(_std_tooth_half(q, rb, psi, pressure_angle), tip_min)],
+         h0 = hs[0])
+    assert(psi > 0, "the backlash is larger than a tooth")
+    [for (k = [0 : teeth - 1]) let (c = 360 * k / teeth) each concat(
+        under ? [_std_polar(rf, c - h0)] : [],
+        [for (i = [0:n]) _std_polar(rs[i], c - hs[i])],
+        [for (i = [n:-1:0]) _std_polar(rs[i], c + hs[i])],
+        under ? [_std_polar(rf, c + h0)] : [],
+        [_std_polar(rf, c + 180 / teeth)])];
+
+// An involute spur gear `h` thick, centred on Z, a tooth on +X.
+//   shape()   2D profile, with the bore
+//   solid()   the gear
+// Fields: m, teeth, h, pitch_d, outer_d, root_d, base_d, profile (the points).
+component spur_gear(m, teeth, h, pressure_angle = 20, backlash = 0.1, bore = 0, clearance = 0.25) {
+    pitch_d = m * teeth;
+    outer_d = pitch_d + 2 * m;
+    root_d = pitch_d - 2 * (1 + clearance) * m;
+    base_d = pitch_d * cos(pressure_angle);
+    profile = gear_outline(m, teeth, pressure_angle, backlash, clearance);
+
+    module shape() difference() {
+        polygon(profile);
+        if (bore > 0) circle(d = bore);
+    }
+
+    module solid() linear_extrude(h) shape();
+}
+
+// Two spur gears that mesh: the first on the origin, the second at `distance` along +X.
+// `backlash` is the play between the teeth along the pitch circle, shared by both gears.
+//   first(turn)    the first gear, turned by `turn` degrees
+//   second(turn)   the second gear in place, turned to stay in mesh with the first
+// Fields: distance, ratio (teeth2 / teeth1), a and b (the gears), axis_a, axis_b (frames).
+component gear_pair(m, teeth1, teeth2, h, pressure_angle = 20, backlash = 0.1, bore1 = 0, bore2 = 0) {
+    distance = m * (teeth1 + teeth2) / 2;
+    ratio = teeth2 / teeth1;
+    a = spur_gear(m, teeth1, h, pressure_angle, backlash, bore1);
+    b = spur_gear(m, teeth2, h, pressure_angle, backlash, bore2);
+    axis_a = frame([0, 0, 0]);
+    axis_b = frame([distance, 0, 0]);
+    _phase = 180 + 180 / teeth2;
+    // Without undercut, the tip of one gear must not reach below the other's base circle.
+    _reach = distance * sin(pressure_angle);
+    _rb1 = m * teeth1 / 2 * cos(pressure_angle);
+    _rb2 = m * teeth2 / 2 * cos(pressure_angle);
+    _ok = assert(m * teeth2 / 2 + m <= sqrt(_rb2 * _rb2 + _reach * _reach) + 1e-9 && m * teeth1 / 2 + m <= sqrt(_rb1 * _rb1 + _reach * _reach) + 1e-9,
+        str("gear_pair: ", teeth1, " and ", teeth2, " teeth interfere at a pressure angle of ", pressure_angle,
+            ": a tooth tip would dig into the other gear's root. Use more teeth on the small gear, or pressure_angle = 25")) true;
+
+    module first(turn = 0) rotate(turn) a.solid();
+    module second(turn = 0) translate([distance, 0, 0]) rotate(_phase - turn / ratio) b.solid();
+}
+
+// ---------------------------------------------------------------- knurls
+
+// A knurled cylinder of diameter d and height h, standing on z = 0, for grips.
+// `pitch` is the distance between ridges around the rim, `depth` how deep the grooves are,
+// `angle` the slope of the ridges. pattern: "diamond", "helical" or "straight".
+module knurl(d, h, pitch = 2, depth = 0.6, angle = 30, pattern = "diamond") {
+    assert(depth < d / 2, "knurl: `depth` must be less than the radius");
+    n = max(6, round(PI * d / pitch));
+    twist = 360 * h * tan(angle) / (PI * d);
+    module star() polygon([for (i = [0 : 2 * n - 1]) _std_polar(i % 2 == 0 ? d / 2 : d / 2 - depth, 180 * i / n)]);
+    if (pattern == "straight")
+        linear_extrude(h) star();
+    else if (pattern == "helical")
+        linear_extrude(h, twist = twist) star();
+    else if (pattern == "diamond")
+        intersection() {
+            linear_extrude(h, twist = twist) star();
+            linear_extrude(h, twist = -twist) star();
+        }
+    else
+        assert(false, str("unknown knurl pattern ", pattern, "; use \"diamond\", \"helical\" or \"straight\""));
+}
+
+// ---------------------------------------------------------------- honeycombs
+
+// 2D: the area of `outline` (points or an outline value) with hexagonal holes `cell` across
+// flats, `wall` between them, and a solid `border` along the edge. Extrude it for a panel.
+module honeycomb(outline, cell = 8, wall = 1.2, border = 1.6) {
+    assert(cell > 0 && wall > 0 && border >= 0, "honeycomb: `cell` and `wall` must be greater than 0");
+    xs = [for (q = outline) q.x];
+    ys = [for (q = outline) q.y];
+    step = cell + wall;
+    dx = step * cos(30);
+    cx = (min(xs) + max(xs)) / 2;
+    cy = (min(ys) + max(ys)) / 2;
+    nx = ceil((max(xs) - min(xs)) / dx / 2) + 1;
+    ny = ceil((max(ys) - min(ys)) / step / 2) + 1;
+    difference() {
+        polygon(outline);
+        intersection() {
+            offset(delta = -border) polygon(outline);
+            for (i = [-nx : nx], j = [-ny : ny])
+                translate([cx + i * dx, cy + j * step + (abs(i) % 2 == 1 ? step / 2 : 0)]) ngon(6, flats = cell);
+        }
+    }
+}
+
+// A honeycomb panel `h` thick, standing on z = 0.
+module honeycomb_panel(outline, h, cell = 8, wall = 1.2, border = 1.6)
+    linear_extrude(h) honeycomb(outline, cell, wall, border);

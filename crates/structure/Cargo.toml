@@ -1,0 +1,13 @@
+[package]
+name = "reopenscad-structure"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reopenscad-solve = { path = "../solve" }
+reopenscad-geom = { path = "../geom" }
+
+[[bin]]
+name = "s1a"
+path = "src/bin/s1a.rs"

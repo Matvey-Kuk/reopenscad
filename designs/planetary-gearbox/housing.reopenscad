@@ -1,0 +1,42 @@
+// Housing with the internal ring gear, and its lid.
+include <params.reopenscad>
+
+module housing_plan() {
+    circle(d = body_d);
+    for (a = ear_angles) rotate(a) slot([0, 0], [ear_r, 0], d = ear_d);
+}
+
+// A strut's section, across: round at the top where the air meets it, thin at the bottom.
+strut_side = concat([for (a = [0 : 15 : 180]) [strut_t / 2 * cos(a), strut_h - strut_t / 2 + strut_t / 2 * sin(a)]],
+    [[-1.2, 0], [1.2, 0]]);
+module strut_bar() difference() {
+    translate([36, 0, 0]) rotate([90, 0, 90]) linear_extrude(foot_r - 36) polygon(strut_side);
+    // room for the bolt's head and its key, with the top sloping down to the pad
+    translate([foot_r, 0, foot_t]) cylinder(h = strut_h, d1 = foot_d, d2 = foot_d + 2 * strut_h);
+}
+
+module housing() difference() {
+    union() {
+        linear_extrude(rim_z, chamfer = [0.8, 0]) housing_plan();
+        for (a = foot_angles) rotate(a) {
+            strut_bar();
+            translate([foot_r, 0, 0]) cylinder(h = foot_t, d = foot_d);
+        }
+    }
+    // ring gear, from the floor to the rim
+    translate([0, 0, floor_t]) linear_extrude(rim_z) gs.ring_cutter();
+    // fan shaft bore
+    translate([0, 0, floor_t]) hole(d = fan_shaft_d, h = floor_t + 1, fit = fit);
+    // three countersunk screws hold the tail cone; their heads end flush under the planets
+    place(tail_screws) m3.countersink(floor_t + 1);
+    // the struts are bolted to the posts of the duct
+    for (a = foot_angles) rotate(a) translate([foot_r, 0, foot_t]) m4.clearance(foot_t + 1);
+}
+
+module lid() difference() {
+    union() {
+        translate([0, 0, rim_z]) linear_extrude(lid_t, fillet = [0, 2.5]) housing_plan();   // round shoulder: the air comes down past it
+        translate([0, 0, lid_top]) cylinder(h = boss_h, d = boss_d, chamfer = 0.8);
+    }
+    translate([0, 0, boss_top]) hole(d = crank_shaft_d, h = lid_t + boss_h + 1, fit = fit);
+}

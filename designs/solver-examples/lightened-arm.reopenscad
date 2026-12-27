@@ -1,0 +1,37 @@
+// Requirements: an arm that holds a small lamp out from a wall, 3 kg, for a short time.
+//   PETG, 0.4 mm nozzle. As light as it can be without giving way.
+// Decisions: written as a solid block, then lightened for its load. The seat of the lamp's
+//   pin is kept. Printed on its side: layers run along the arm.
+//   UNVALIDATED against a physical test.
+
+thin = 4;                       // thinnest member to aim for: the shape comes out thinner in places
+needed = 2.5;                   // what must be there: two stacks of 3 lines of 0.42 mm
+cell = 1;                       // grid of the solver
+$material = material("PETG", walls=3, infill=40);
+
+part("Arm", print=[90, 0, 0]) translate([0, -6, 0]) cube([60, 12, 24]);
+part("Lamp", ref=true) translate([50, -6, 24.2]) cube([10, 12, 5]);
+
+loads("lamp", lasting="short") {
+    fix("Arm", in=[[0, -6, 0], [0, 6, 24]]);
+    force("Arm", [0, 0, -30], in=[[54, -6, 24], [60, 6, 24]]);
+}
+
+lighten("Arm", setup="lamp", to=0.5, min=thin, grid=cell) {
+    keep() translate([40, -6, 10]) cube([4, 12, 4]);
+}
+
+check(saved("Arm") >= 0.2, "at least a fifth lighter");
+check(deflection("Arm", setup="lamp") <= 1.5, "bends less than 1.5 mm");
+check(gap("Arm", "Lamp") >= 0.1, "the lamp sits free above the arm");
+check(safety("Arm", setup="lamp") >= 2, "the lighter arm holds twice the load");
+check(thinnest("Arm") >= needed, "every member has room for its walls");
+check(len(bodies("Arm")) == 1, "one piece");
+check(overlaps() == 0, "nothing overlaps");
+
+animation("showcase") {
+    shot(view=[15, 20], sim="lighten Arm", show="before");
+    shot(4, show="growing");    // the plastic that carries nothing goes
+    shot(2, show="after");
+    shot(1, show="before");
+}

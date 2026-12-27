@@ -1,0 +1,17 @@
+// What the hand turns: crank arm and handle.
+include <params.reopenscad>
+
+// The solid arm. lighten() in the main file takes away the plastic that carries little.
+// Printed upside down: the hex pocket opens downward in the assembly.
+module crank_arm() difference() {
+    translate([0, 0, arm_z]) linear_extrude(arm_t, chamfer = 1) slot([0, 0], [arm_len, 0], d = arm_w);
+    translate([0, 0, arm_z]) linear_extrude(pocket_depth) ngon(6, flats = hex_af + 0.2);
+    translate([0, 0, arm_top]) m3.clearance(arm_t);
+}
+
+// Turns freely on the handle bolt's shank.
+module handle() translate([arm_len, 0, 0]) difference() {
+    translate([0, 0, handle_z]) cylinder(h = handle_top - handle_z, d = handle_d, chamfer = 1.5);
+    translate([0, 0, handle_top]) m5.clearance(handle_top - handle_z + 1);
+    translate([0, 0, handle_bolt_z - play]) cylinder(h = handle_top, d = m5.head_d + 1);
+}

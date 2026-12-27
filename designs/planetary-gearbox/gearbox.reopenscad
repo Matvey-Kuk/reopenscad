@@ -1,0 +1,342 @@
+// Requirements:
+//   - Hand-cranked fan: a planetary gearbox drives the fan, 5 turns of the fan for 1 of the crank.
+//   - Printed on a Bambu Lab H2D: PETG, with the gears in nylon. Every part prints without support.
+//   - Opens for service: lid on four M3 bolts, carrier and gears lift out.
+//   - Holds a hand pushing the crank with 10 N (0.55 N m), even with the fan jammed.
+//   - Stands on four legs over what it dries or cools; the air is blown down through it.
+// Decisions:
+//   - The crank turns the planet carrier and the fan sits on the sun, so the gearbox speeds up
+//     5:1. The other way round the fan would turn five times slower than the hand.
+//   - The air must not run into the gearbox. So the fan sits well below the housing on a long shaft;
+//     a tail cone under the housing leads the air in to the hub, a cap closes it behind the hub, the
+//     struts are thin and round on top, and the fan runs in a duct with a round mouth.
+//   - The blades are twisted like a screw thread, so each ring of them meets the air at a fit angle:
+//     40 degrees at the tip, 76 at the hub. They are thin, hollowed plates 2 mm thick with a round front
+//     and a 0.9 mm rear edge: at this low speed thin plates do better than thick wing sections.
+//   - At an easy 75 turns of the crank a minute the fan makes 375. That moves about 57 m3/h, more than
+//     three times the first version. A rough estimate: the truth may lie anywhere from 34 to 117.
+//   - How that was worked out: the push of the fan comes from the shape of its blades (blade_air), the
+//     resistance of the way from the airflow solver, which sees the fan only as a disc. It does not see
+//     the spin of the air behind the blades. Nothing was measured on a print.
+//   - The hand turns more than 90 mm above the blades. They can be reached from above and below:
+//     keep fingers out. A blade stopped by a finger does not break.
+//   - The crank arm is written solid, and lighten() takes away what carries little: 10.8 g became
+//     8.4 g. Only the hub on the shaft and the boss round the handle's thread must stay; the
+//     opening between them is the solver's own shape.
+//   - The solver is asked for members of 4 mm: asked for 2.4 mm it left walls too thin to print.
+//     Even so its thinnest wall is 2.4 mm, which is the least allowed.
+//   - The arm is 10 mm thick and may give up to 1 mm under a 10 N push: a hand crank needs a good
+//     feel, not precision.
+//   - The arm prints upside down, without support: its only overhang is the handle's thread, up to
+//     10 mm2 for each mm of the arm's thickness.
+//   - Sun 12, planets 18, ring 48 teeth, module 1.5, pressure angle 25 degrees
+//     (12 teeth undercut at 20). 12 and 48 both divide by 3, so the planets sit evenly.
+//   - The ring gear is part of the housing. The carrier has three arms, so the gears show.
+//   - The crank shaft is a separate part with a hex head that goes into the carrier from the
+//     side of the gears, so the carrier prints flat with its pins up and the shaft prints standing.
+//   - Sun and fan shaft are one part. It runs in the housing's floor and in the tip of the tail cone;
+//     the floor and the rotor's hub hold it in height.
+//   - Lid bolts, crank bolt, rotor bolt, tail screws and the M4 bolts of posts and legs go into heat-set inserts:
+//     such threads are too fine to print. The handle bolt is M5 and threads straight into the arm.
+//   - The strength is checked with the fan jammed, the worst case: air alone takes far less.
+//     Losses in the gears are left out.
+//   - Materials and print settings (40 % infill, 4 walls; gears and crank shaft solid)
+//     are my guesses, and strength and airflow are estimates: nothing was tested on a print.
+//   - All sizes are my choices; the person has not confirmed them.
+//   - Put together: tail cone under the housing first (its screws are inside), then gears and lid, then
+//     rotor and cap; the duct comes from below last.
+// Files: params (dimensions), gears (the gear set), housing, carrier, crank, fan, blade_air (what the
+//   blades do to the air).
+
+include <params.reopenscad>
+use <housing.reopenscad>
+use <carrier.reopenscad>
+use <crank.reopenscad>
+use <fan.reopenscad>
+use <blade_air.reopenscad>
+
+petg  = material("PETG", infill = 40, walls = 4, layer = 0.2);
+solid = material("PETG", infill = 100, walls = 4, layer = 0.2);     // what carries the torque of the crank
+nylon = material("PA12", infill = 100, walls = 4, layer = 0.2);
+
+assembly("Body") {
+    part("Housing", material = petg)       color("#3d4a5c") housing();
+    part("Lid", material = petg)           color("#5b6b82") lid();
+    // Bolts are checked against, never exported.
+    for (i = [0 : len(lid_bolts) - 1])
+        part(str("Lid bolt ", i + 1), ref = true) color("#b8bec6") place(lid_bolts[i]) m3.bolt(lid_bolt_len);
+}
+assembly("Gear train") {
+    part("Carrier", print = [180, 0, 0], material = petg)   color("#c8742c") carrier();
+    part("Crank shaft", material = solid)  color("#8a8f98") crank_shaft();
+    part("Sun", print = [180, 0, 0], material = nylon)      color("#e0b33c") sun();
+    for (k = [0 : len(gs.centres) - 1])
+        part(str("Planet ", k + 1), material = nylon) color("#4f9d69")
+            place(gs.centres[k]) translate([0, 0, gear_z]) gs.planet(bore = pin_d + 2 * fit);
+}
+assembly("Crank") {
+    // Written solid; lighten() below takes away the plastic that carries little.
+    part("Crank arm", print = [180, 0, 0], material = petg) color("#b04a4a") crank_arm();
+    part("Handle", material = petg)        color("#2f2f2f") handle();
+    part("Crank bolt", ref = true) color("#b8bec6")  translate([0, 0, arm_top]) m3.bolt(10);
+    part("Handle bolt", ref = true) color("#b8bec6") translate([arm_len, 0, handle_bolt_z])
+        m5.bolt(handle_bolt_len, threaded = true, lift = handle_bolt_z - arm_top);
+}
+assembly("Fan") {
+    part("Tail cone", print = [180, 0, 0], material = petg) color("#3d4a5c") tail_cone();
+    part("Fan rotor", material = petg)     color("#4aa3c7") fan_rotor();
+    part("Rotor cap", print = [180, 0, 0], material = petg) color("#4aa3c7") spinner();
+    part("Duct", material = petg)          color("#5b6b82") fan_duct();
+    for (i = [0 : len(foot_angles) - 1])
+        part(str("Leg ", i + 1), print = [180, 0, 0], material = petg) color("#3d4a5c") place(legs[i]) leg();
+    part("Rotor bolt", ref = true) color("#b8bec6") translate([0, 0, rotor_bolt_z]) rotate([180, 0, 0]) m3.bolt(rotor_bolt_len);
+    for (i = [0 : len(tail_screws) - 1])
+        part(str("Tail screw ", i + 1), ref = true) color("#b8bec6") place(tail_screws[i]) m3.bolt(8, head = "countersunk");
+    for (i = [0 : len(guard_bolts) - 1]) {
+        part(str("Guard bolt ", i + 1), ref = true) color("#b8bec6") place(guard_bolts[i]) m4.bolt(guard_bolt_len);
+        part(str("Leg bolt ", i + 1), ref = true) color("#b8bec6") place(leg_bolts[i]) m4.bolt(16);
+    }
+}
+
+joint("Handle thread", at = frame([arm_len, 0, arm_top])) cut("Crank arm") m5.threaded(arm_t + 1);
+joint("Lid bolts", at = lid_bolts) {
+    cut("Lid") m3.clearance(lid_t + 1);
+    cut("Housing") translate([0, 0, -lid_t]) m3.insert();
+}
+
+rim = [for (a = [0 : 3 : 357]) [body_d / 2 * cos(a), body_d / 2 * sin(a)]];
+seal = lip(rim, h = 2, w = 1.6, fit = fit, inset = 2);
+joint("Lid register", at = frame([0, 0, rim_z])) {
+    add("Housing") seal.tongue();
+    cut("Lid") seal.groove();
+}
+
+// ---- motion: the crank turned by `a` degrees ------------------------------------
+centre = frame([0, 0, 0]);
+crank_angles = [24, 57, 90, 133];
+
+// The crank and the carrier turn together; the sun and the fan make gs.ratio turns for one of theirs.
+// `up` = 1 also takes the parts apart along the axis. Both in one module, so that an animated
+// view goes from one to the other along the real paths.
+// `flip` turns the arm over about its own length and lifts it off, to show its pockets.
+arm_axis = frame([0, 0, arm_z + arm_t / 2], [0, 90, 0]);
+module turned(a, up = 0, flip = 0) {
+    move("Crank arm", around = arm_axis, angle = flip);
+    for (n = [["Carrier", 50], ["Crank shaft", 38], ["Crank arm", 100], ["Handle", 115], ["Crank bolt", 118], ["Handle bolt", 135]])
+        move(n[0], around = centre, angle = a, by = [0, 0, n[0] == "Crank arm" && flip != 0 ? 30 : up * n[1]]);
+    for (n = [["Sun", 30], ["Fan rotor", -40], ["Rotor cap", -50], ["Rotor bolt", -65]])
+        move(n[0], around = centre, angle = a * gs.ratio, by = [0, 0, up * n[1]]);
+    for (k = [0 : len(gs.centres) - 1]) {
+        // a planet turns on its own pin and rides round with the carrier
+        move(str("Planet ", k + 1), around = frame(gs.centres[k].origin), angle = a * (gs.planet_spin - 1));
+        move(str("Planet ", k + 1), around = centre, angle = a, by = [0, 0, up * 18]);
+    }
+}
+for (a = crank_angles) state(str("crank ", a)) turned(a);
+// For the animated view: "ready" is "assembled" with the crank at 0, and the crank goes on from there.
+// After 6 turns every part is back (fan 30 turns, planets 16 on their pins), so the film can loop.
+state("ready") turned(0);
+for (n = [2, 4, 6]) state(str(n, " turns")) turned(360 * n);
+
+state("open") {
+    for (i = [1 : len(lid_bolts)]) hide(str("Lid bolt ", i));
+    hide("Crank");
+}
+module bare() {
+    for (i = [1 : len(lid_bolts)]) hide(str("Lid bolt ", i));
+    hide("Crank");
+    hide("Lid");
+}
+state("gears bare")  bare();
+state("carrier off") { bare(); for (n = ["Carrier", "Crank shaft", "Fan rotor", "Rotor cap", "Rotor bolt"]) hide(n); for (i = [1 : 3]) hide(str("Tail screw ", i)); }
+state("duct free") for (i = [1 : 4]) for (n = ["Leg ", "Leg bolt ", "Guard bolt "]) hide(str(n, i));
+state("exploded") {
+    turned(1440, up = 1);
+    move("Lid", [0, 0, 75]);
+    for (i = [1 : len(lid_bolts)]) move(str("Lid bolt ", i), [0, 0, 95]);
+    move("Tail cone", [0, 0, -15]);
+    move("Duct", [0, 0, -135]);
+    for (i = [1 : 4]) { move(str("Guard bolt ", i), [0, 0, 25]); move(str("Leg ", i), [0, 0, -155]); move(str("Leg bolt ", i), [0, 0, -210]); }
+    for (i = [1 : 3]) move(str("Tail screw ", i), [0, 0, 12]);
+}
+state("arm turned over") {                              // what the solver took away is on the side of the lid
+    turned(1440, flip = 205);
+    for (n = ["Handle", "Crank bolt", "Handle bolt"]) hide(n);
+}
+
+// ---- checks ---------------------------------------------------------------------
+check(gs.ratio == 5, "the fan makes 5 turns for one of the crank");
+
+printed = ["Housing", "Lid", "Carrier", "Crank shaft", "Sun", "Planet 1", "Planet 2", "Planet 3", "Crank arm", "Handle", "Tail cone", "Fan rotor", "Rotor cap", "Duct", "Leg 1"];
+for (n = printed) check(len(bodies(n)) == 1, str(n, " is one solid"));
+
+check(overlaps() == 0, "no parts overlap in any state");
+
+// Gears keep running clearance through the turn.
+for (s = concat(["assembled"], [for (a = crank_angles) str("crank ", a)])) {
+    for (k = [1 : len(gs.centres)]) {
+        check(gap(str("Planet ", k), "Sun") >= 0.05, str("planet ", k, " clears the sun, ", s), state = s);
+        check(gap(str("Planet ", k), "Sun") <= 0.25, str("planet ", k, " stays in mesh with the sun, ", s), state = s);
+        check(gap(str("Planet ", k), "Housing") >= 0.05, str("planet ", k, " clears the ring, ", s), state = s);
+        check(gap(str("Planet ", k), "Housing") <= 0.35, str("planet ", k, " stays in mesh with the ring, ", s), state = s);
+    }
+}
+
+check(gap("Planet 1", "Carrier") >= fit - 0.03, "planets run on their pins with clearance");
+check(gap("Crank shaft", "Lid") >= fit - 0.03, "crank shaft runs in the lid with clearance");
+check(gap("Sun", "Housing") >= fit - 0.03, "fan shaft runs in the housing with clearance");
+check(gap("Sun", "Crank shaft") >= play - 0.01, "the slow and the fast shaft do not touch");
+
+// Service: lid off, then the gears lift out.
+check(travel("Lid", [0, 0, 40]) >= 40, "lid lifts off once bolts and crank are removed", state = "open");
+check(travel("Lid", [3, 0, 0]) <= fit + 0.1, "the register holds the lid sideways", state = "open");
+check(travel("Carrier", [0, 0, 40]) >= 40, "the carrier lifts off the planets", state = "gears bare");
+check(travel("Planet 1", [0, 0, 40]) >= 40, "a planet lifts out", state = "carrier off");
+check(travel("Sun", [0, 0, 40]) >= 40, "the sun lifts out once the rotor is off", state = "carrier off");
+check(travel("Crank shaft", [0, 0, 5]) <= play + 0.01, "the shaft's head holds it in the carrier", state = "open");
+check(travel("Sun", [0, 0, -5]) <= play + 0.01, "the sun rests on the floor, so the fan cannot drop");
+
+// Crank
+check(gap("Crank arm", "Crank shaft") <= 0.15, "the arm sits on the drive hex");
+check(travel("Handle bolt", [0, 0, 10]) < m5.pitch, "handle bolt thread holds");
+check(travel("Handle bolt", [0, 0, 5], turn = 360 / m5.pitch, about = handle_axis) >= 5, "handle bolt screws out");
+check(travel("Handle", around = handle_axis, angle = 360) >= 360, "handle spins on its bolt");
+check(gap("Crank arm", "Lid") >= play - 0.01, "crank arm clears the lid");
+
+// Fan
+check(gap("Fan rotor", "Duct") >= tip_gap - 0.05, "the blades clear the duct");
+check(gap("Fan rotor", "Housing") >= play - 0.01, "the rotor clears the housing");
+check(gap("Fan rotor", "Sun") <= 0.15, "the rotor sits on the fan shaft's hexagon");
+check(bounds("Handle")[0].z - rotor_z - rotor_h >= 40, "the hand turns at least 40 mm above the blades");
+check(duct_end + leg_len >= 40, "the legs leave 40 mm under the duct for the air");
+check(gap("Fan rotor", "Tail cone") >= play - 0.01, "the rotor clears the tail cone");
+check(gap("Sun", "Tail cone") >= fit - 0.03, "the fan shaft runs in the tail cone with clearance");
+check(travel("Duct", [0, 0, -200]) >= 200, "the duct comes off downwards over the rotor", state = "duct free");
+check(travel("Tail cone", [0, 0, -100]) >= 100, "the tail cone comes off once the rotor is off", state = "carrier off");
+
+// Printing
+for (n = ["Carrier", "Crank shaft", "Sun", "Planet 1", "Handle", "Housing", "Tail cone", "Rotor cap", "Duct", "Leg 1"])
+    check(overhang(n) <= 1, str(n, " prints without support"));
+// The front edges of the blades lean further than the usual 45 degrees; PETG with the cooling on stands it.
+check(overhang("Fan rotor", angle = 53) <= 1, "no part of a blade leans more than 53 degrees, so the rotor prints without support");
+// The lid's groove is a 2 mm wide bridge; the printed M5 threads account for the rest.
+check(overhang("Lid") <= 1.1 * PI * (body_d - 2 * seal.inset - seal.w) * (seal.w + 2 * seal.gap), "the lid's only overhang is the groove roof");
+check(overhang("Crank arm") <= 10 * arm_t, "the crank arm prints without support: its only overhang is the thread");
+
+// ---- does it hold: a hand pushes the crank with 10 N -------------------------------
+$grid = 0.5;                                            // mm; the gears' teeth need it this fine
+hand = 10;                                              // N, on the middle of the handle
+crank_torque = hand * arm_len;                          // N mm, 0.55 N m
+fan_torque = crank_torque / gs.ratio;                   // N mm, 0.11 N m: what reaches a jammed fan
+grip = (handle_z + handle_top) / 2 - (arm_z + arm_t / 2);   // the hand sits this far above the arm
+
+// The crank shaft's hexagon holds the arm; the hand pushes sideways and, being higher up, twists it.
+loads("hand on the crank", lasting = "short") {
+    fix("Crank arm", in = [[-5, -5, arm_z + 0.5], [5, 5, arm_z + pocket_depth]]);
+    force("Crank arm", [0, hand, 0], in = [[arm_len - 4, -4, arm_z + 0.5], [arm_len + 4, 4, arm_top - 0.5]]);
+    torque("Crank arm", [-hand * grip, 0, 0], in = [[arm_len - 4, -4, arm_z + 0.5], [arm_len + 4, 4, arm_top - 0.5]]);
+}
+// A hand that rests on the crank presses it down.
+loads("hand presses down", lasting = "short") {
+    fix("Crank arm", in = [[-5, -5, arm_z + 0.5], [5, 5, arm_z + pocket_depth]]);
+    force("Crank arm", [0, 0, -hand], in = [[arm_len - 4, -4, arm_z + 0.5], [arm_len + 4, 4, arm_top - 0.5]]);
+}
+// Both together decide what stays. Only the hub round the shaft's hexagon and the boss round the
+// handle's thread are kept; the rest is the solver's. The hub reaches past the arm's round end, so
+// that no sliver is left there. The two sides are alike, so the crank can be turned either way.
+lighten("Crank arm", setup = ["hand on the crank", "hand presses down"], to = 0.56, min = 4, grid = 0.8, overhang = 45,
+        symmetry = frame([0, 0, 0], [90, 0, 0])) {
+    keep() translate([0, 0, arm_z]) cylinder(h = arm_t, r = 10.5);
+    keep() translate([arm_len, 0, arm_z]) cylinder(h = arm_t, r = 7);
+}
+check(saved("Crank arm") >= 0.2, "the crank arm is at least a fifth lighter than the solid one");
+for (n = ["hand on the crank", "hand presses down"]) {
+    check(deflection("Crank arm", setup = n) <= 1, str("the lighter crank arm gives less than 1 mm, ", n));
+    check(safety("Crank arm", setup = n) >= 2, str("the lighter crank arm holds twice the load, ", n));
+}
+check(thinnest("Crank arm") >= 2.4, "no wall of the lighter crank arm is thinner than 2.4 mm");
+
+// The shaft's hex head turns the carrier; the three planets hold its pins back.
+loads("crank on the carrier", lasting = "short") {
+    fix("Carrier", in = [[-9.5, -9.5, carrier_z + 0.2], [9.5, 9.5, carrier_z + head_t]]);
+    for (f = gs.centres) force("Carrier", crank_torque / 3 / gs.orbit_r * [f.origin.y, -f.origin.x, 0] / gs.orbit_r,
+        in = [f.origin + [-pin_d / 2 - 0.2, -pin_d / 2 - 0.2, gear_z + 0.6], f.origin + [pin_d / 2 + 0.2, pin_d / 2 + 0.2, gear_z + gs.h]]);
+}
+check(safety("Carrier", setup = "crank on the carrier") >= 2, "the carrier holds twice the torque of the crank");
+check(bend("Carrier", setup = "crank on the carrier", in = [gs.centres[0].origin + [-5, -5, gear_z], gs.centres[0].origin + [5, 5, gear_z + gs.h - 1]]) <= 0.5,
+    "a planet's pin leans less than half a degree, so the teeth stay in mesh");
+
+// The arm turns the hexagon at the top; the carrier holds the head.
+loads("crank on its shaft", lasting = "short") {
+    fix("Crank shaft", in = [[-10, -10, carrier_z + 0.2], [10, 10, carrier_z + head_t - 0.2]]);
+    torque("Crank shaft", [0, 0, crank_torque], in = [[-5, -5, hex_z + 0.5], [5, 5, shaft_top - 0.5]]);
+}
+check(safety("Crank shaft", setup = "crank on its shaft") >= 2, "the crank shaft holds twice the torque of the crank");
+
+// The planets turn the sun, and something holds the rotor.
+loads("fan jammed", lasting = "short") {
+    fix("Sun", in = [[-5, -5, fan_end_z + 0.5], [5, 5, fan_hex_z - 0.5]]);
+    torque("Sun", [0, 0, fan_torque], in = [[-12, -12, gear_z + 1], [12, 12, gear_z + gs.h - 1]]);
+}
+check(safety("Sun", setup = "fan jammed") >= 2, "the fan shaft holds a jammed fan twice over");
+
+// A finger that stops one blade: the rotor is too fine for the solver as a whole, so blade.reopenscad
+// solves one blade by itself.
+
+// One hand cranks, the other leans on the lid with 50 N; the hand on the crank also pushes sideways and tilts.
+lean = 50;
+loads("hands on the housing", lasting = "short", grid = 0.8) {
+    fix("Housing", in = [[-foot_r - 9, -foot_r - 9, -0.1], [-foot_r + 8, foot_r + 9, 0.1]]);
+    fix("Housing", in = [[foot_r - 8, -foot_r - 9, -0.1], [foot_r + 9, foot_r + 9, 0.1]]);
+    fix("Housing", in = [[-9, -foot_r - 9, -0.1], [9, -foot_r + 8, 0.1]]);
+    fix("Housing", in = [[-9, foot_r - 8, -0.1], [9, foot_r + 9, 0.1]]);
+    force("Housing", [0, hand, -lean], in = [[-55, -55, rim_z - 0.2], [55, 55, rim_z + 0.2]]);
+    torque("Housing", [-hand * ((handle_z + handle_top) / 2 - rim_z), 0, crank_torque], in = [[-55, -55, rim_z - 0.2], [55, 55, rim_z + 0.2]]);
+}
+check(safety("Housing", setup = "hands on the housing") >= 2, "the struts hold twice what two hands do");
+check(deflection("Housing", setup = "hands on the housing") <= 1, "the struts give less than 1 mm under two hands");
+
+// The same on the four posts, down to the legs.
+loads("hands on the posts", lasting = "short", grid = 1.6) {
+    fix("Duct", in = [[-110, -110, duct_end - 0.1], [110, 110, duct_end + 0.1]]);
+    force("Duct", [0, hand, -lean], in = [[-110, -110, -0.2], [110, 110, 0.2]]);
+    torque("Duct", [-hand * (handle_z + handle_top) / 2, 0, crank_torque], in = [[-110, -110, -0.2], [110, 110, 0.2]]);
+}
+check(safety("Duct", setup = "hands on the posts") >= 2, "the posts hold twice what two hands do");
+check(deflection("Duct", setup = "hands on the posts") <= 1, "the posts give less than 1 mm under two hands");
+
+// ---- does the air move -------------------------------------------------------------
+// The solver sees the fan as a disc that pushes the air by the curve worked out from the blades (blade_air).
+crank_rpm = 75;                                         // an easy pace; 60 to 90 is comfortable
+fan_rpm   = crank_rpm * gs.ratio;
+flow("cranked fan", state = "6 turns", in = [[-135, -135, -235], [135, 135, 95]], ambient = 25, grid = 4) {
+    fan("fan", at = frame([0, 0, rotor_z + rotor_h / 2], [180, 0, 0]), d = 2 * throat_r + 1, hub = rotor_hub, curve = rotor_curve(fan_rpm));
+    probe("under the duct", at = [50, 0, duct_end - 20]);
+    for (n = ["Fan rotor", "Rotor bolt", "Crank bolt", "Handle bolt"]) ignore(n);
+    for (i = [1 : 4]) for (n = ["Guard bolt ", "Lid bolt ", "Leg bolt "]) ignore(str(n, i));
+    for (i = [1 : 3]) ignore(str("Tail screw ", i));
+}
+check(flow_rate("fan", setup = "cranked fan") >= 25, "the fan moves at least 25 m3/h");
+check(speed("under the duct", setup = "cranked fan") >= 0.2, "the air under the duct moves");
+check(direction("under the duct", setup = "cranked fan") * [0, 0, -1] >= 0.8, "it blows straight down");
+
+// ---- animated view ----
+// The mechanism runs through most of it; the camera hardly turns. Between two shots the crank turns
+// evenly from one angle to the next and everything else follows at its own ratio.
+lid_off = concat(["Lid"], [for (i = [1 : len(lid_bolts)]) str("Lid bolt ", i)]);
+animation("showcase") {
+  shot(state="ready", view=[-30, 32]);
+  shot(4, state="2 turns");                                 // from outside: 2 turns of the crank, 10 of the fan
+  shot(1.5, view=[-20, 50], zoom=1.45, hide=lid_off);       // the lid fades out
+  shot(4, state="4 turns");                                 // inside: carrier, planets on their pins, sun, fan
+  shot(2, state="exploded", view=[-20, 30], zoom=1, hide=[]);
+  shot(2, state="arm turned over", view=[-20, 45], zoom=1.35, sim="lighten Crank arm", show="before");
+  shot(3.5, show="growing");                                // the plastic that carries little goes
+  shot(1.5, show="after");
+  shot(2, state="4 turns", zoom=1.15, sim="hand on the crank", show="movement", exaggerate=0);
+  shot(1.5, exaggerate=10);                                 // the arm bends, drawn ten times larger
+  shot(4.5, state="6 turns", view=[-30, 25], zoom=1, sim="cranked fan", show="streamlines"); // the air comes down past the gearbox, through the duct
+  shot(2, show="speed");                                    // the same air cut through the middle: where it is fast
+  shot(1.5, view=[-30, 32], sim="");
+  shot(0.001, state="ready");                               // 6 whole turns look the same as "ready": no motion, just the name
+}

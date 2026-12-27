@@ -1,0 +1,109 @@
+// Shared dimensions of the planetary gearbox. Every other file includes this one.
+use <std>
+use <gears.reopenscad>
+
+play = 0.3;                 // axial gap between stacked moving parts
+fit  = 0.2;                 // radial gap of a running fit, per side
+
+// Gear set
+gs = planetary(m = 1.5, sun_teeth = 12, planet_teeth = 18, planets = 3, h = 10);
+
+// Hardware
+m3 = screw("M3");
+m4 = screw("M4");
+m5 = screw("M5");
+
+// Housing
+floor_t = 4;
+body_d  = 88;
+ear_r   = 48;               // lid bolt circle radius
+ear_d   = 12;
+foot_r  = 96;               // the struts reach over the air's way in, to the posts of the duct
+foot_d  = 16;               // pad at the end of a strut
+foot_t  = 4;
+strut_h = 20;               // a strut is deep along the air and thin across it
+strut_t = 6;
+
+// Carrier and the crank's shaft on it (the slow side)
+carrier_t = 6;
+hub_d     = 28;             // middle of the carrier; three arms go out to the pins, so the gears show
+carrier_arm_w = 16;
+pin_d     = 8;
+crank_shaft_d = 10;
+head_af   = 16;             // hex head of the crank shaft, across flats
+head_t    = 3;
+hex_af    = 8;              // drive hex of the crank and of the fan, across flats
+hex_len   = 7;
+
+// Fan on the sun's shaft (the fast side), well below the housing. The air comes down past the housing.
+fan_shaft_d = 10;
+rotor_d   = 150;
+rotor_h   = 32;             // height of the blades
+rotor_hub = 32;
+blades    = 13;
+tip_angle = 40;             // of the blade's chord at the tip, from flat; steeper towards the hub, like a screw
+blade_t   = 2;              // thickest place of the blade's section
+edge_t    = 0.9;            // the trailing edge: two lines of the nozzle
+camber_in  = 0.05;          // hollow of the section, share of its chord: at the hub
+camber_out = 0.01;          // and at the tip
+tip_gap   = 1;
+
+// chord angle and hollow at radius r
+function pitch_at(r) = atan(tan(tip_angle) * rotor_d / 2 / r);
+function camber_at(r) = camber_in + (camber_out - camber_in) * (r - rotor_hub / 2) / (rotor_d / 2 - rotor_hub / 2);
+
+// The way of the air: tail cone under the housing, duct with a round mouth and a widening end
+tail_l    = 60;             // the cone goes from the housing's width to the rotor's hub
+rotor_top = -61;
+spinner_l = 32;             // the cap under the rotor
+throat_r  = rotor_d / 2 + tip_gap;
+mouth_z   = -44;            // top of the duct
+mouth_r   = 14;             // round of its mouth
+duct_wall = 2.4;
+duct_end  = -142;           // bottom of the duct
+wide_r    = 82;             // inside radius at the bottom
+leg_d     = 14;
+leg_len   = 185;            // from the housing's floor to the table
+guard_bolt_len = 10;
+
+// Lid
+lid_t  = 5;
+boss_d = 20;
+boss_h = 6;
+lid_bolt_len = 10;
+
+// Crank
+arm_len = 55;
+arm_w   = 20;
+arm_t   = 10;
+handle_d = 20;
+handle_bolt_len = 40;
+
+// Heights, bottom to top
+gear_z    = floor_t + play;
+carrier_z = gear_z + gs.h + play;
+rim_z     = carrier_z + carrier_t + play;       // top of the housing, underside of the lid
+lid_top   = rim_z + lid_t;
+boss_top  = lid_top + boss_h;
+hex_z     = boss_top + 0.5;
+shaft_top = hex_z + hex_len;
+arm_z     = hex_z + play;
+arm_top   = arm_z + arm_t;
+pocket_depth = hex_len + play;
+handle_bolt_z = arm_z + play + handle_bolt_len;   // underside of the handle bolt's head
+handle_z   = arm_top + play;
+handle_top = handle_bolt_z - play + m5.head_h + 0.5;
+rotor_z    = rotor_top - rotor_h;       // underside of the rotor
+fan_hex_z  = rotor_z + 15;              // the fan shaft's hexagon starts here and goes down
+fan_end_z  = fan_hex_z - hex_len;
+
+ear_angles  = [45, 135, 225, 315];
+foot_angles = [0, 90, 180, 270];
+lid_bolts   = [for (a = ear_angles) frame([ear_r * cos(a), ear_r * sin(a), lid_top])];
+handle_axis = frame([arm_len, 0, 0]);
+guard_bolts  = [for (a = foot_angles) frame([foot_r * cos(a), foot_r * sin(a), foot_t], a)];
+tail_screws  = [for (a = [60, 180, 300]) frame([28 * cos(a), 28 * sin(a), floor_t])];
+rotor_bolt_len = 25;
+rotor_bolt_z = fan_end_z + m3.insert_l - rotor_bolt_len;     // underside of its head
+legs      = [for (a = foot_angles) frame([foot_r * cos(a), foot_r * sin(a), 0])];
+leg_bolts = [for (f = legs) frame([f.origin.x, f.origin.y, duct_end - 10], [180, 0, 0])];

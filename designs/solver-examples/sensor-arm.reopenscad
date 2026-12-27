@@ -1,0 +1,36 @@
+// Requirements: arm on a plate that holds a 300 g camera for years. The picture may tilt by at
+//   most 1 degree and drop by at most 2 mm. PETG, Bambu H2D, 0.4 mm nozzle.
+// Decisions: printed on its side, so the layers run along the arm. Glued to its base.
+//   The three limits are the three questions of `reopenscad guide loads`: how far does it
+//   bend (an angle), how large is the stress, how far does it move.
+
+len = 120;                     // reach
+w = 16;                        // width
+h = 16;                        // height
+yield_part = 0.4;              // plastic under a lasting load holds 0.4 of its short-time strength
+petg = material("PETG", infill=40, walls=4);
+seat = [[len - 25, -w/2, h], [len, w/2, h]];        // where the camera stands
+root = [[0, -w/2, 0], [0, w/2, h + 14]];            // the glued face
+
+part("Arm", print=[90, 0, 0], material=petg)
+    rotate([90, 0, 0]) linear_extrude(w, center=true) polygon(outline([
+        [0, 0], [len, 0], [len, h], corner([8, h], r=8), [8, h + 14], [0, h + 14]]));
+
+loads("camera", lasting="sustained") {
+    fix("Arm", in=root);
+    force("Arm", [0, 0, -weight_of(kg=0.3)], in=seat);
+    gravity();
+}
+
+check(bend("Arm", setup="camera", in=seat) <= 1, "camera tilts by less than 1 degree");
+check(stress("Arm", setup="camera") <= yield_part * petg.S / 2, "stress is below half of what lasts");
+check(deflection("Arm", setup="camera") <= 2, "camera drops by less than 2 mm");
+check(safety("Arm", setup="camera") >= 2, "the arm holds twice the camera");
+
+animation("showcase") {
+    shot(view=[20, 20], sim="camera", show="strength", exaggerate=0);   // under the camera, drawn straight
+    shot(3, exaggerate=10);     // it bends, drawn ten times larger than it is
+    shot(2);                    // hold: the colours show how much of the strength is used
+    shot(3, exaggerate=0);      // and back
+    shot(2);
+}

@@ -1,0 +1,20 @@
+// std honeycomb_panel(): hexagonal holes inside an outline, with full walls and a solid border.
+use <std>
+
+edge = outline([corner([0, 0], r = 8), corner([80, 0], r = 8), corner([80, 50], r = 8), corner([0, 50], r = 8)]);
+h = 3;
+cell = 8;
+wall = 1.2;
+border = 2;
+
+part("Panel") honeycomb_panel(edge, h, cell = cell, wall = wall, border = border);
+part("Solid", ref = true) translate([0, 70, 0]) linear_extrude(h) polygon(edge);
+// a hexagonal peg one fit smaller than a cell, standing in the middle cell
+part("Peg") translate([40, 25, -1]) linear_extrude(h + 2) ngon(6, flats = cell - 0.4);
+
+check(volume("Panel") < 0.5 * volume("Solid"), "more than half of the panel is open");
+check(volume("Panel") > 0.25 * volume("Solid"), "but the walls are there");
+check(thickness("Panel") >= wall - 0.05, "no wall is thinner than `wall`");
+check(bounds("Panel")[0].x >= -0.001 && bounds("Panel")[1].x <= 80.001 && bounds("Panel")[1].y <= 50.001, "the panel stays inside its outline");
+check(gap("Peg", "Panel") >= 0.2 - 0.01, "a cell is `cell` across flats");
+check(gap("Peg", "Panel") <= 0.2 + 0.01, "and no larger");

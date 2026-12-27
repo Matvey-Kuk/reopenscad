@@ -1,0 +1,39 @@
+// Requirements: a square duct with one bend carries 12 m3/h to a hot spot. How much pressure
+//   does it take at most, and does most of it arrive?
+// Decisions: 30 x 30 mm inside; the bend is a plain corner, the worst case.
+//   The solver reads friction too high in turbulent ducts, up to ten times: a drop is an
+//   upper limit. "Less than 60 Pa" can pass, "a 40x10 fan (18 Pa) is enough" stays unknown.
+// Not checked against a physical test.
+
+w = 30;                         // inside width
+t = 2;
+long = 90;                      // from the mouth to the middle of the bend
+up = 80;                        // from the middle of the bend to the exit
+
+module run(x) union() {
+    translate([-long, -x/2, -x/2]) cube([long + x/2, x, x]);
+    translate([-x/2, -x/2, -x/2]) cube([x, x, up + x/2]);
+}
+part("Duct") difference() {
+    run(w + 2*t);
+    run(w);
+    translate([-long - 1, -w/2, -w/2]) cube([2, w, w]);
+    translate([-w/2, -w/2, up - 1]) cube([w, w, 2 + 2*t]);
+}
+
+flow("air", in=[[-95, -22, -22], [40, 22, 105]], grid=2.5) {
+    inlet("mouth", at=frame([-long + 5, 0, 0], [0, 90, 0]), size=[w, w], rate=12);
+    gate("before", at=frame([-long + 20, 0, 0], [0, 90, 0]), size=[w, w]);
+    gate("after", at=frame([0, 0, up - 5]), size=[w, w]);
+}
+
+check(flow_rate("after", setup="air") >= 6, "at least 6 m3/h arrive");
+check(pressure_drop("before", "after", setup="air") <= 60, "a blower with 60 Pa can push it");
+check(direction([0, 0, up - 5], setup="air") * [0, 0, 1] >= 0.8, "the air leaves straight");
+
+animation("showcase") {
+    shot(view=[-40, 20], sim="air", show="streamlines");
+    shot(4, show="speed");
+    shot(3, show="pressure");
+    shot(3, show="streamlines");
+}

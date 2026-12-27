@@ -1,0 +1,46 @@
+// What a rotor does to the air, from the shape of its blades. The airflow solver sees the fan only as a
+// disc that pushes; this gives that disc its push. An estimate, never measured:
+//   - every ring of the rotor is worked out by itself, as thin hollowed blades at low speed;
+//   - tried on an ordinary 120 mm PC fan it gave 37 % too much air, so all results are scaled down by that.
+include <params.reopenscad>
+
+_rho = 1.18;                    // kg/m3, air at 25 C
+_scale = 0.73;
+
+// Lift and drag of a thin plate, hollowed by `f` of its chord, `a` degrees to the air.
+function _cl_free(a, f) = 0.8 * 2 * PI * (a * PI / 180 + 2 * f);
+function _cl_max(f) = 0.8 + 5 * f;
+function _lift(a, f) = max(-_cl_max(f), min(_cl_max(f), _cl_free(a, f)));
+function _drag(a, f) = let (over = min(1, max(0, abs(_cl_free(a, f)) / _cl_max(f) - 1)))
+    0.035 + 0.02 * _lift(a, f) ^ 2 + over * (2 * sin(a) ^ 2 + 0.05);
+
+// One ring: radius r in m, air v and blade u in m/s, blade angle b, share of the ring covered s, hollow f.
+// `c` is the spin the air takes on; it follows from the force on the blades, found by halving.
+function _spin(r, v, u, b, s, f, c) = let (w2 = v ^ 2 + (u - c / 2) ^ 2, p = atan2(v, u - c / 2))
+    0.5 * w2 * s * (_lift(b - p, f) * sin(p) + _drag(b - p, f) * cos(p)) / v;
+function _halve(r, v, u, b, s, f, lo, hi, n) = let (m = (lo + hi) / 2)
+    n == 0 ? m : _spin(r, v, u, b, s, f, m) > m ? _halve(r, v, u, b, s, f, m, hi, n - 1) : _halve(r, v, u, b, s, f, lo, m, n - 1);
+function _push(v, u, b, s, f, c) = let (w2 = v ^ 2 + (u - c / 2) ^ 2, p = atan2(v, u - c / 2))
+    0.5 * _rho * w2 * s * (_lift(b - p, f) * cos(p) - _drag(b - p, f) * sin(p));
+
+_rings = 12;
+_r0 = rotor_hub / 2000;
+_r1 = rotor_d / 2000;
+_disc = PI * (_r1 ^ 2 - _r0 ^ 2);
+function _sum(l) = [for (x = l) 1] * l;
+
+// [m3/h, Pa, W on the shaft] with the air at v m/s through the rotor
+function rotor_point(v, rpm) = let (rows = [for (i = [0 : _rings - 1])
+        let (r = _r0 + (_r1 - _r0) * (i + 0.5) / _rings, u = rpm * 2 * PI / 60 * r, b = pitch_at(r * 1000), f = camber_at(r * 1000),
+             s = blades * rotor_h / 1000 / sin(b) / (2 * PI * r), c = _halve(r, v, u, b, s, f, 0, u, 24),
+             ring = 2 * PI * r * (_r1 - _r0) / _rings)
+            [_push(v, u, b, s, f, c) * ring, _rho * v * c * u * ring]],
+        gap = 1 - 2 * tip_gap / (rotor_d - rotor_hub) * 2)
+    [v * _disc * 3600 * _scale, _sum([for (x = rows) x[0]]) / _disc * gap * _scale ^ 2, _sum([for (x = rows) x[1]])];
+
+// The curve for the airflow solver, falling from its top; left of the top the blades stall and
+// would push less than it says, so the fan must work to the right of rotor_stall().
+function rotor_curve(rpm) = let (pts = [for (v = [0.4 : 0.2 : 3.4]) rotor_point(v, rpm)], top = max([for (p = pts) p[1]]),
+        t = min([for (p = pts) if (p[1] >= top) p[0]]), good = [for (p = pts) if (p[0] >= t && p[1] > 0) [p[0], p[1]]], z = good[len(good) - 1])
+    concat([[0, top * 1.02]], good, [[z[0] * 1.1, 0]]);
+function rotor_stall(rpm) = rotor_curve(rpm)[1][0];

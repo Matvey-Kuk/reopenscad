@@ -1,0 +1,32 @@
+// Requirements: a bar with a known answer, to compare the structural solver with beam theory.
+//   Bar 120 x 12 x 8 mm, glued at one end, 4 N down on the other end. Resin, no layers.
+// Decisions: a new material with its own four numbers, so the bar is the same in every
+//   direction and the textbook formula applies: sag = F L^3 / (3 E I) = 2.05 mm,
+//   stress at the root = F L / W = 3.75 MPa, so safety = 45 / 3.75 = 12.
+
+len = 120;
+b = 12;
+h = 8;
+force = 4;                      // N, down at the free end
+E = 2200;                       // MPa
+S = 45;                         // MPa
+
+resin = material("Test resin", E=E, nu=0.38, S=S, density=1.15);
+$material = resin;
+
+sag = force * len^3 / (3 * E * b * h^3 / 12);
+root_stress = force * len / (b * h^2 / 6);
+
+part("Bar") translate([0, -b/2, 0]) cube([len, b, h]);
+
+loads("end", lasting="short") {
+    fix("Bar", in=[[0, -b/2, 0], [0, b/2, h]]);
+    force("Bar", [0, 0, -force], in=[[len, -b/2, 0], [len, b/2, h]]);
+}
+
+check(abs(deflection("Bar", setup="end", along=[0, 0, 1]) + sag) <= 0.1 * sag, "sag agrees with F L^3 / (3 E I)");
+check(abs(displacement("Bar", at=[len/2, 0, h], setup="end").z + sag * 5/16) <= 0.1 * sag, "half way out it sags 5/16 of that");
+check(norm(reaction("Bar", setup="end") - [0, 0, force]) <= 0.05, "the glued end carries the whole load");
+check(safety("Bar", setup="end") <= 2 * S / root_stress, "stress at the root is not read far too low");
+check(safety("Bar", setup="end") >= 0.6 * S / root_stress, "stress at the root is not read far too high");
+check(abs(mass("Bar") - len * b * h * 1.15 / 1000) < 0.01, "solid bar weighs volume x density");

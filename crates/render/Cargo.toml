@@ -1,0 +1,8 @@
+[package]
+name = "reopenscad-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reopenscad-geom = { path = "../geom" }

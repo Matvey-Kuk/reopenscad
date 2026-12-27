@@ -1,0 +1,83 @@
+[workspace]
+resolver = "2"
+members = ["crates/geom", "crates/lang", "crates/shapes", "crates/analysis", "crates/cli", "crates/render", "crates/scan", "crates/solve", "crates/structure", "crates/airflow", "crates/lighten", "crates/form"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[profile.release]
+lto = "thin"
+
+# For quick rebuilds while working: optimised, but no link-time pass.
+# `cargo build --profile fast` writes target/fast/reopenscad.
+[profile.fast]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+
+# Development and test builds: light optimisation and little debug info, so they compile fast.
+# The crates that do the heavy calculation stay fully optimised, so tests still run fast.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.test]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package.reopenscad-geom]
+opt-level = 3
+
+[profile.dev.package.reopenscad-shapes]
+opt-level = 3
+
+[profile.dev.package.reopenscad-analysis]
+opt-level = 3
+
+[profile.dev.package.reopenscad-scan]
+opt-level = 3
+
+[profile.dev.package.reopenscad-solve]
+opt-level = 3
+
+[profile.dev.package.reopenscad-structure]
+opt-level = 3
+
+[profile.dev.package.reopenscad-airflow]
+opt-level = 3
+
+[profile.dev.package.reopenscad-lighten]
+opt-level = 3
+
+[profile.dev.package.reopenscad-form]
+opt-level = 3
+
+[profile.test.package.reopenscad-geom]
+opt-level = 3
+
+[profile.test.package.reopenscad-shapes]
+opt-level = 3
+
+[profile.test.package.reopenscad-analysis]
+opt-level = 3
+
+[profile.test.package.reopenscad-scan]
+opt-level = 3
+
+[profile.test.package.reopenscad-solve]
+opt-level = 3
+
+[profile.test.package.reopenscad-structure]
+opt-level = 3
+
+[profile.test.package.reopenscad-airflow]
+opt-level = 3
+
+[profile.test.package.reopenscad-lighten]
+opt-level = 3
+
+[profile.test.package.reopenscad-form]
+opt-level = 3

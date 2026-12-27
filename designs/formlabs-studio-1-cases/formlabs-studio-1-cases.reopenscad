@@ -1,0 +1,504 @@
+// Formlabs Studio 1 cases: the case for the vats and the case for the resin bottles, in one design.
+//
+// Requirements:
+// - User (2026-12-27): combine the two designs, vat-case.reopenscad and bottle-case.reopenscad, into one design,
+//   "Formlabs Studio 1 cases".
+// Decisions:
+// - Nothing is redesigned: every dimension, part and check of the two cases is kept. Each case is one module
+//   (vat_case, bottle_case) and one assembly ("Case for vats", "Case for bottles"), so the names inside a case
+//   stay as they were in its own file.
+// - Part names get the prefix of their case ("Vat case lid", "Bottle case bolt 1 half A"), because names are
+//   unique in a design. The states act on both cases at once.
+// - The cases stand side by side on the same floor, the bottle case to the right of the vat case, 40 mm apart
+//   (case_gap). That distance is for looking at them only; they are not joined.
+// - The shared bolts, washers, feet, gasket profile and signs stay in common.reopenscad, the vat in vat.reopenscad.
+//
+// ================================================================ Case for vats
+// Requirements:
+// - User: copy the shared Formlabs vat design into a new design and design a case for 2 vats, one above the other.
+// - User: printable from PETG on a Bambu Lab H2D, with a TPU gasket.
+// - User: the case lid is fastened with bolts from the top.
+// - User: take the gasket approach from design mighty-badger (Zippo case).
+// - User: printed with a 0.8 mm nozzle, strictly 4 layers of thickness.
+// - User: make the number of vats a variable; text, writing and pictograms must adjust accordingly.
+// - User: without changing anything else, add TPU feet on the bottom, not very high and at the very edge,
+//   so that the case does not rock.
+// - User (2026-12-26): migrate the design to ReOpenSCAD v2. Source: v1 design dapper-otter, revision 213.
+// Decisions:
+// - User: the 4 layers apply to the walls only. Walls and ribs = 4 lines (4 x 0.82 = 3.28).
+//   Floor and lid plate are free: 3.2 mm for stiffness.
+//   Exceptions: the walls of the gasket groove (inner 1.64, outer 1.86, bed width), post walls 2.45, and the solid flange and lid rim.
+// - All heights that matter are multiples of the 0.4 layer.
+// - User: the 323.8 mm lid could not be placed in the slicer. Tested in Bambu Studio 0.8 profile: 320 mm fits, 323.8 does not
+//   (nominal nozzle zone 325 x 320). Depth limit 300. Now 319 x 298 mm. Rim, gasket groove and post walls were slimmed, bolts kept.
+// - Vats stack natively: feet of the upper one sit in the clip notches of the lower lid (pitch 40.4). No shelf.
+// - User: bolts fully 3D printed, with handles, printed in two halves and glued along the section.
+//   User: 18 bolts of 7 mm with 44 mm handles were too many, too thin, handles too big.
+// - User: the bolts screw into the 4 inner stops. User then asked for a still larger diameter. So 4 bolts, 16 mm thread, pitch 4, into 4 posts in the cavity corners;
+//   the posts also locate the vats. Thread is 0.45 larger in the post and 0.15 smaller on the bolt.
+//   Halves lie on the section, so layers run along the bolt; three holes per half take 1.75 mm filament pins, dots mark A and B.
+//   16 mm is the limit at this case size: the front grip of the vat leaves no more room beside it. 20 mm would need a 317 mm deep case.
+// - User: nothing but the bolt halves is glued. The washer snaps over the 16 mm shank into a 13 mm groove under the collar;
+//   the stops slide into dovetail sockets in the lid and click over a 0.8 mm ridge; the main gasket clicks in with two small beads.
+// - User: lid ribs looked odd, some stopped short of the edge, and were sharp. Now every rib runs wall to wall or post to post,
+//   with a round edge and a flared foot.
+// - User: every part must have round or chamfered edges. Lid top 2 mm, case bottom 1.5 mm, seam 0.8 mm, the rest 0.4-1 mm.
+//   Exceptions: the bolt halves' glue faces, the gasket lips and the engraving.
+// - The bolt holes are inside the gasket line, so each bolt gets a TPU washer under its collar.
+// - Four bolts are far apart (280 mm in X, 231 mm in Y): lid 20 mm deep with ribs, and soft long gasket lips, to keep contact mid-side.
+//   Review by 9 agents: three short lips needed about 250 N per bolt (85A), hand torque gives about 200 N, the lid stayed up mid-side.
+//   Two tall lips need far less: calculated mid-side lift 0.08 mm (85A), 0.24 (95A). Print it in 85A. Not tested physically.
+// - Gasket as in mighty-badger: separate TPU ring pressed into a full-width lid groove (7.3 wide, base 7.4 x 1.6,
+//   0.05 interference per side plus a 0.2 bead), two lips 3.6 mm high at 2.2 mm pitch leaning inwards, printed base-down.
+//   Rejected: the earlier single inward lip in a case groove.
+// - Differences from it: the groove is deeper, so the lid closes hard on the flange and sets the squeeze;
+//   lips are longer and lean more, so they bend instead of being crushed; squeeze 1.2; pressure from inside pushes them on.
+// - User: no flat ribs under the film, they could tear it; flat case floor; the pedestal is a frame along the whole wall.
+//   The frame reaches from the walls to the vat edge (opening 276 x 208 at the floor, 282 x 214 on top), its inner edge is rounded.
+// - User: worried that the inner ribs could catch the film. The thin fins became thick round posts in the corners,
+//   and the inner edge of the frame is rounded, 3 mm radius.
+// - User: engrave on all four walls and the lid "Toxic, 3d printing resin liquid." and "Do not tilt or open" (in English) and a sign: keep lid up, do not
+//   turn over or tilt. Signs: "this way up" (two arrows over a bar) and a crossed-out tilted box.
+//   Engraved 0.8 mm (about one line): three wall lines stay behind it.
+// - Vat feet rest on that 8 mm frame, so the film stays about 11 mm above the case floor surface.
+// - Hand room in front and behind, with a 90 mm finger bay in the frame on both sides to lift a full vat level.
+//   Posts locate the vats in Y, two round guides on each side wall in X (0.8 mm play), so the stops always meet their notches.
+// - The case is symmetric front to back, so the lid fits either way round. Front and back carrying ledges, 4 mm beyond the flange (bed depth).
+// - User: long soft TPU stops that press on the same part of the vat lid where the feet of a stacked vat rest.
+//   Four stops hang from the case lid into the clip notches of the upper vat lid. They replace the flat pads on the bars.
+//   User: the loop version was too detailed to print well. Then: make them thicker. Now a plain solid block, 14 x 5.6 mm, about 22 mm long;
+//   length gives the softness. about 0.55 mm longer than the gap (drawn uncompressed). Prints lying flat, 10-15% infill.
+// - User: keep the vats in the model as real objects. They are reference parts: checked against, never exported.
+// - User: do not make print files.
+// - Vat count is n_vats (1 to 4, default 2 as before): case height, stop length and the shown vats follow it.
+//   Wall label: with one vat the wall band is only 38 mm high, so it switches to a compact layout (signs 0.75,
+//   two text lines of 7.5 and 9 mm). From two vats up it keeps the full size, centred on the wall: the side walls
+//   are too short (245 mm flat) for a larger one. The lid label does not depend on the count.
+// - Feet: four round TPU feet, concentric with the corners, so their rim runs along the very edge of the flat bottom
+//   (27.6 mm across, 1.6 mm high). Not glued: a 16 mm stem is pressed into a blind pocket 2 mm deep, 0.05 mm
+//   interference per side plus a 0.2 mm bead, as on the gasket. The pocket is under the 8 mm frame, the case stays closed.
+//   The same foot fits the resin bottle case (bottle-case.reopenscad).
+// - Watertightness and the fit on real vats are untested: the vat model comes from a scan.
+// - Migration: all dimensions are kept. Dropped, because v2 does not need them: the small shifts and turns that kept the
+//   v1 engraving and bolt meshes closed. The bolts now stand in place with their real thread (v1 showed a stand-in and
+//   one loose pair), so an export holds every half that has to be printed. The raised lid is the state "lid up".
+//   The one-layer step round the edge of the stops is now a 0.4 mm chamfer.
+//
+// ================================================================ Case for bottles
+// Requirements:
+// - User: make a copy of the 2-vat resin case (vat-case.reopenscad), this time for a bottle of resin:
+//   89 by 77 mm, height 155 + 93 mm.
+// - Carried over from that case: printable from PETG on a Bambu Lab H2D, with a TPU gasket.
+// - Carried over: the lid is fastened with bolts from the top; bolts fully 3D printed, with handles,
+//   printed in two halves and glued along the section. Nothing but the bolt halves is glued.
+// - Carried over: 0.8 mm nozzle, walls strictly 4 lines; every part has round or chamfered edges.
+// - Carried over: engrave on all four walls and the lid "Toxic, 3d printing resin liquid." and "Do not tilt or open"
+//   and the signs: this way up, and a crossed-out tilted box.
+// - Carried over: do not make print files.
+// - User: do not make a recess for the cap in the lid. The bottle is square (a box) by its dimensions.
+// - User: make the box for 2 bottles, one next to the other.
+// - User: without changing anything else, add TPU feet on the bottom, not very high and at the very edge,
+//   so that the case does not rock.
+// - User (2026-12-26): migrate the design to ReOpenSCAD v2. Source: v1 design sunny-llama, revision 4.
+// - User (2026-12-27): the bottle has a spout in its bottom that resin can drip from, and stands on a stamped rim
+//   along its contour that keeps the spout off the table. Make a recess in the case floor for the drips, so that
+//   resin does not reach the rim the bottle stands on. The lid is already printed: change only the case body.
+// - User (2026-12-27): remove the phrase "do not tilt" from the bottle case.
+//   User, then: keep "do not open".
+// Decisions:
+// - "155 + 93" is read as two parts of the height, 248 mm in all. The bottle is a box, 89 x 77 over the whole height
+//   (first modelled with a shoulder and a 45 mm cap; the user corrected that). Its corner radius, 5 mm, is assumed.
+// - Same construction as the vat case: walls 4 x 0.82 = 3.28, floor and lid plate 3.2, flange 10.4 with the lid closing
+//   hard on it, the same TPU gasket (two leaning lips, pressed into the lid groove, squeeze 1.2), the same 16 mm
+//   printed bolts with TPU washers, so bolts, washers and gasket profile are interchangeable in design with that case.
+// - Two bottles (n_bottles) stand in a row along Y, their 89 mm faces together, 1.5 mm apart, no divider:
+//   that gives the most compact box, 154 x 179 mm. One bottle gives 154 x 101.
+// - Two bolts instead of four, on the X axis. Each screws into a post in the middle of an X wall;
+//   the posts also hold the bottles in X, the walls in Y (1.5 mm play). X play is 1.5 mm for one bottle; with two, each post
+//   stops both, but at their rounded corners, so v2 measures 2.6 mm (v1 noted 1.5; the shape is the same).
+// - The bottle stands on the floor and stands 8 mm proud of the case rim, to grip it.
+// - Drip sump: under each bottle a flat pocket 3.2 mm deep (sump_depth), about 73 x 61 mm, some 13 ml. The bottle
+//   stands on the floor round it, a face 8 mm wide inward from the bottle outline (sump_land), 7.2 after the chamfer;
+//   the rim width of the real bottle is not measured, 8 mm is assumed to cover it with the 1.5 mm play.
+//   The floor is made thicker by the sump depth, downwards: 3.2 mm stay under the sump, the bottle keeps its height
+//   against the rim, and the lid, gasket, bolts and feet are unchanged. The case body is 3.2 mm taller (266.4 with lid).
+//   Rejected: a pocket in the 3.2 mm floor as it was (too shallow, or too thin a floor for a liquid);
+//   raising the bottle on a ring (the printed lid would have less room over it).
+// - The underside of the lid is plain: the ring and the round TPU pad that pressed on the cap are removed (user).
+//   Nothing presses on the bottle now; it has 8.8 mm of free height under the lid plate.
+// - No lid ribs (short spans), no carrying ledges (the flange overhangs 7 mm all round and serves as a grip).
+// - The four walls say "DO NOT OPEN" in one line instead of "DO NOT TILT OR OPEN", and the label is centred
+//   again. Both signs stay. The lid keeps the phrase: it is already printed and must not change.
+// - Labels: walls from 100 mm of flat width get the text in five short lines under the two signs (all four walls
+//   with two bottles). Narrower walls (56 mm with one bottle): signs one above the other, text in three lines
+//   running up the wall. Lid: the five-line label, scaled to the room between the bolts. Engraved 0.8 mm.
+// - Feet: four round TPU feet, concentric with the corners, so their rim runs along the very edge of the flat bottom
+//   (27.6 mm across, 1.6 mm high). Not glued: a 16 mm stem is pressed into a blind pocket 2 mm deep, 0.05 mm
+//   interference per side plus a 0.2 mm bead, as on the gasket. 4.4 mm of floor stay above the pocket, so the case stays closed.
+//   The same foot fits the vat case. Rejected: a strip all round (it does not stop rocking better than four corner feet).
+// - Watertightness and the fit on the real bottle are untested.
+// - Migration: all dimensions are kept. Dropped, because v2 does not need them: the small shifts and turns that kept the
+//   v1 engraving and bolt meshes closed. The bolts now stand in place with their real thread (v1 showed a stand-in and
+//   one loose pair), so an export holds every half that has to be printed. The bottles are reference parts, never exported.
+
+include <common.reopenscad>
+use <vat.reopenscad>
+
+n_vats    = 2;              // number of vats stacked in the case, 1 to 4
+n_bottles = 2;              // bottles in a row along Y
+case_gap  = 40;             // between the two cases, for show
+
+function case_bolt_halves(p, i) = [str(p, " bolt ", i, " half A"), str(p, " bolt ", i, " half B")];
+function case_bolt_set(p, i) = concat([str(p, " washer ", i, " TPU")], case_bolt_halves(p, i));
+
+// ================================================================ Case for vats; `at` is the centre of its bottom
+
+module vat_case(at) assembly("Case for vats") translate(at) {
+    // ---- vat, outside
+    vat_hx       = 146.1;       // half width of its lid
+    vat_hy       = 105.7;
+    vat_top      = 48;
+    stack_pitch  = 40.4;        // the upper vat sits in the lower lid
+
+    // ---- case
+    gap_x        = 3.0;         // vat lid to side wall
+    cavity       = [vat_hx + gap_x, 134.4];    // half size
+    foot_pad     = 8;           // vat feet above the case floor
+    lid_gap      = 14;          // vat bars to the case lid plate
+    ledge_out    = 4;           // carrying ledge, beyond the flange
+    guide_gap    = 0.8;         // vat lid to the side guides
+    vat_z        = case_floor + foot_pad;
+    top_vat_z    = vat_z + (n_vats - 1) * stack_pitch;
+    seam         = top_vat_z + vat_top + lid_gap - recess;
+    kit          = case_kit(cavity, seam);
+
+    post_x       = 139.4;
+    post_y       = 115.4;
+    bolts = [for (x = [-1, 1], y = [-1, 1]) frame([x * post_x, y * post_y, seam])];
+    posts = [for (x = [-1, 1], y = [-1, 1]) frame([x * post_x, y * post_y, seam], [0, 0, 90 * y])];   // X points into the wall
+
+    // ---- soft stops, in the clip notches of the upper vat lid
+    stop_x       = 142.8;
+    stop_y       = 81.6;
+    stop_t       = 14 * layer_h;
+    stop_w       = 14;
+    stop_tab     = 4;
+    stop_dove    = 3;           // dovetail undercut per side
+    stop_gap     = 0.25;
+    stop_tip     = 7.2;         // the notch floor is 8.4 wide
+    stop_tip_h   = 9;           // the notch is 7.6 deep, above it the stop is full width
+    stop_squeeze = 0.75;
+    stop_len     = recess + seam - (top_vat_z + stack_pitch) + stop_squeeze;
+
+    echo(outer = [kit.outer.x, kit.outer.y + 2 * ledge_out, kit.outer.z], seam = seam);
+    assert(n_vats >= 1 && n_vats <= 4 && n_vats == floor(n_vats), "n_vats: whole number, 1 to 4");
+    assert(kit.outer.x <= 319.5, "too wide: Bambu Studio places 320 mm on an H2D nozzle, not 323.8");
+    assert(kit.outer.y + 2 * ledge_out <= 299, "too deep: Bambu Studio places 300 mm on H2D, not 302");
+    assert(post_x + thread_d / 2 + lid_hole_gap + 2 < cavity.x + groove_in, "bolt hole too close to the gasket groove");
+
+    // ---------------------------------------------------------------- labels
+
+    module full_label() {       // about 220 x 56
+        translate([-89, 10.5]) scale(0.9) sign_up();
+        translate([87, 10.5]) scale(0.9) sign_no_tilt();
+        label_line("Toxic,", 11, [0, 19.5]);
+        label_line("3d printing", 11, [0, 4.5]);
+        label_line("resin liquid.", 11, [0, -10.5]);
+        label_line("DO NOT TILT OR OPEN", 13, [0, -31.5]);
+    }
+    module compact_label() {    // low walls: signs beside two lines
+        translate([-96, 0]) scale(0.75) sign_up();
+        translate([96, 0]) scale(0.75) sign_no_tilt();
+        label_line("Toxic, 3d printing resin liquid.", 7.5, [0, 3.5]);
+        label_line("DO NOT TILT OR OPEN", 9, [0, -11.27]);
+    }
+    compact = seam + wall_top - 1.5 < 68;                // flat wall height; the full label is about 64 high
+
+    // ---------------------------------------------------------------- case
+
+    // round guides on the side walls: they centre the vats, so that the lid stops meet their notches
+    module side_guides() mirror([1, 0, 0], copy = true) mirror([0, 1, 0], copy = true) translate([vat_hx + guide_gap + 4, 40, 0]) {
+        translate([0, 0, vat_z - 1]) cylinder(h = seam - 12 - vat_z + 1, r = 4);
+        translate([0, 0, seam - 12]) cylinder(h = 8, r1 = 4, r2 = 0.8);
+    }
+    // finger bay in the frame under the front and back edge of the lower vat, flared ends
+    module finger_bays() mirror([0, 1, 0], copy = true) along_y(95, cavity.y)
+        polygon([[-45, case_floor], [45, case_floor], [54, vat_z + 1], [-54, vat_z + 1]]);
+    // carrying ledge on the front and back flange, 45 degrees below
+    module ledges() mirror([0, 1, 0], copy = true) hull() {
+        for (x = [-55, 55], z = [seam - 2.5, seam - 4.5]) translate([x, cavity.y + flange + ledge_out - 1.5, z]) sphere(r = 1.5);
+        for (z = [seam - 6 - flange - ledge_out + case_wall, seam - 2]) translate([-66, cavity.y + case_wall - 1.5, z]) cube([132, 1, 1]);
+    }
+
+    module case_body() difference() {
+        union() {
+            difference() {
+                kit.case_outside();
+                kit.stack([[0, vat_z], [0, seam - 0.45], [0.5, seam + 0.05], [0.5, seam + 1]]);
+                // flat floor inside the pedestal frame, centred on the vat
+                loft(concat([[case_floor, rrect(138, 104, 10)]],
+                    [for (a = [0 : 15 : 90]) let (d = 3 * (1 - cos(a))) [vat_z - 3 + 3 * sin(a), rrect(138 + d, 104 + d, 10 + d)]],
+                    [[vat_z + 1, rrect(141, 107, 13)]]));
+                finger_bays();
+            }
+            // corner posts for the bolts, grown into the front and back wall, and the guides
+            intersection() {
+                union() {
+                    place(posts) column(24.6, [[post_r, vat_z - 1 - seam], [post_r, -2], [post_r - 0.5, -0.4]]);
+                    side_guides();
+                }
+                kit.stack([[1, 0], [1, seam]]);
+            }
+            ledges();
+        }
+        kit.engrave_walls() if (compact) compact_label(); else full_label();
+    }
+
+    // ---------------------------------------------------------------- lid
+
+    // stiffening rib, clear of the vat bars: round edge, flared foot
+    module rib2d() let (w = case_wall / 2, z0 = seam + 5.6, z1 = seam + recess) {
+        translate([0, z0 + w]) circle(r = w);
+        polygon([[-w, z0 + w], [w, z0 + w], [w, z1 - 2], [w + 2, z1], [w + 2, z1 + 0.4], [-w - 2, z1 + 0.4], [-w - 2, z1], [-w, z1 - 2]]);
+    }
+    // The ends sit inside the rim or the bolt columns, short of the gasket groove.
+    module ribs() {
+        for (y = [-58, 0, 58]) translate([0, y, 0]) along_x(-cavity.x + 0.33, cavity.x - 0.33) rib2d();
+        for (y = [-post_y, post_y]) translate([0, y, 0]) along_x(-post_x + 9.7, post_x - 9.7) rib2d();
+        for (x = [-60, 60]) translate([x, 0, 0]) along_y(-cavity.y + 0.33, cavity.y - 0.33) rib2d();
+    }
+
+    // Dovetail with its wide end `h` below the plate, 2D is y, z from the plate down.
+    module dovetail(g, up, h) polygon([for (p = [[1, up], [-1, up], [-1, -h], [1, -h]])
+        [p[0] * (stop_w / 2 + stop_dove + g + p[1] * stop_dove / stop_tab), p[1]]]);
+    // Sockets for the TPU stops: they slide in from the inside, over a small ridge that keeps them there.
+    module stop_sockets() mirror([1, 0, 0], copy = true) mirror([0, 1, 0], copy = true) translate([0, stop_y, seam + recess])
+        let (w = stop_w / 2 + stop_dove + stop_gap + 4 * line_w, x0 = stop_x - 2.9) difference() {
+            hull() {
+                translate([x0, -w, -stop_tab + 1]) linear_extrude(stop_tab - 0.5) square([cavity.x - x0 + 0.5, 2 * w], r = 1.2);
+                translate([x0 + 1, -w + 1, -stop_tab]) linear_extrude(0.5) square([cavity.x - x0 - 0.5, 2 * w - 2], r = 1.2);
+            }
+            difference() {
+                along_x(stop_x - 4, stop_x + stop_t + 0.2) {
+                    dovetail(stop_gap, 0, stop_tab + 1);
+                    polygon([[-7.2, -3.3], [7.2, -3.3], [8.45, -4.55], [-8.45, -4.55]]);   // chamfered mouth
+                }
+                hull() { translate([stop_x - 2.85, -4.5, 0]) cube([2.65, 9, 1]); translate([stop_x - 1.95, -4, -0.8]) cube([1.64, 8, 1]); }
+            }
+        }
+
+    module case_lid() difference() {
+        union() {
+            kit.lid_shell();
+            ribs();
+            // columns around the bolts; they end 0.8 mm above the posts, so the lid closes on its rim
+            intersection() {
+                place(posts) column(24.6, [[post_r - 0.8, 0.4], [post_r, 1.2], [post_r, recess + 0.5]]);
+                kit.stack([[0, seam], [0, seam + lid_rim]]);
+            }
+            stop_sockets();
+        }
+        kit.engrave_lid() scale(1.2) full_label();
+    }
+
+    // Soft stop: plain solid block, dovetail tab in the lid socket, tip in the clip notch.
+    module stop_tpu() translate([stop_x, stop_y, seam + recess]) rotate([90, 0, 90]) linear_extrude(stop_t, chamfer = 0.4)
+        offset(r = 0.8) offset(delta = -0.8) {
+            dovetail(0, -0.2, stop_tab);
+            translate([-stop_w / 2, stop_tip_h - stop_len]) square([stop_w, stop_len - stop_tip_h - stop_tab]);
+            translate([-stop_tip / 2, -stop_len]) square([stop_tip, stop_len - 1]);
+        }
+
+    // ---------------------------------------------------------------- parts
+
+    part("Vat case") color(petg_case) case_body();
+    part("Vat case gasket TPU", print = [180, 0, 0]) color(tpu) kit.gasket();
+    part("Vat case lid", print = [180, 0, 0]) color(petg_lid) case_lid();
+    stop_sides = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+    for (i = [1 : 4]) let (s = stop_sides[i - 1]) {
+        part(str("Vat case stop ", i, " TPU"), print = [0, 90, 0]) color(tpu) scale([s[0], s[1], 1]) stop_tpu();
+        part(str("Vat case foot ", i, " TPU")) color(tpu) place(kit.feet[i - 1]) foot();
+        part(str("Vat case washer ", i, " TPU")) color(tpu) place(bolts[i - 1]) translate([0, 0, lid_rim]) washer();
+        part(str("Vat case bolt ", i, " half A"), print = [90, 0, 0]) color(petg_bolt) place(bolts[i - 1]) bolt_half(1);
+        part(str("Vat case bolt ", i, " half B"), print = [-90, 0, 0]) color(petg_bolt) place(bolts[i - 1]) bolt_half(-1);
+    }
+    assembly("Vats") for (i = [1 : n_vats]) translate([0, 0, vat_z + (i - 1) * stack_pitch]) {
+        part(str("Vat ", i, " body"), ref = true) color("steelblue") vat_body();
+        part(str("Vat ", i, " film"), ref = true) color("lightcyan") vat_film();
+        part(str("Vat ", i, " clamp"), ref = true) color("dimgray") vat_clamp();
+        part(str("Vat ", i, " lid"), ref = true) color(i == n_vats ? "gold" : "orange") vat_lid();
+    }
+
+    joint("Vat case bolts", at = bolts) { cut("Vat case") post_thread(); cut("Vat case lid") lid_bolt_hole(); }
+    joint("Vat case feet", at = kit.feet) cut("Vat case") foot_socket();
+
+
+    // ---------------------------------------------------------------- checks
+
+    for (n = ["Vat case", "Vat case lid", "Vat case gasket TPU"]) check(len(bodies(n)) == 1, str(n, " is one solid"));
+    check(gap("Vat case", "Vat case lid") == 0, "vats: the lid closes hard on the flange");
+    check(abs(seam - bounds("Vat case gasket TPU")[0].z - squeeze) < 0.001, "vats: the gasket lips reach into the case by the squeeze");
+    check(overlap("Vat case gasket TPU", "Vat case") > 0, "vats: the case squeezes the gasket");
+    check(overlap("Vat case gasket TPU", "Vat case lid") > 0, "vats: the gasket is a press fit in the lid");
+    for (i = [1 : 4]) check(overlap(str("Vat case foot ", i, " TPU"), "Vat case") > 0, str("vats: foot ", i, " is a press fit"));
+    for (i = [1 : len(bolts)], n = case_bolt_halves("Vat case", i)) check(gap(n, "Vat case") >= 0.35, str(n, " runs free in its thread"));
+    check(travel("Vat case bolt 1 half A", [0, 0, 10]) < thread_p, "vats: the thread holds", state = "half a bolt");
+    check(travel("Vat case bolt 1 half A", [0, 0, 30], turn = 360 / thread_p, about = frame(at + bolts[0].origin)) >= 30, "vats: a bolt screws out", state = "half a bolt");
+    check(travel("Vat case lid", [0, 0, 40]) >= 40, "vats: the lid lifts off once the bolts are out", state = "bolts out");
+    check(overhang("Vat case gasket TPU") == 0, "vats: the gasket prints without support");
+    for (n = stops) {
+        check(overlap(n, str("Vat ", n_vats, " lid")) > 0, str(n, " presses on the upper vat"));
+        check(overhang(n) == 0, str(n, " prints without support"));
+    }
+    for (i = [1 : n_vats]) check(gap(str("Vat ", i, " lid"), "Vat case") >= guide_gap, str("vats: vat ", i, " has play between the side guides"));
+    check(gap(str("Vat ", n_vats, " lid"), "Vat case lid") >= 2, "vats: the lid clears the upper vat");
+    check(bounds("Vat 1 film")[0].z - case_floor >= 11, "vats: the film stays 11 mm above the floor");
+}
+
+// ================================================================ Case for bottles; `at` is the centre of its bottom
+
+module bottle_case(at) assembly("Case for bottles") translate(at) {
+    // ---- bottle
+    bottle_x   = 89;
+    bottle_y   = 77;
+    body_h     = 155;           // the two parts of the height, as given
+    top_h      = 93;
+    bottle_r   = 5;             // corner radius, assumed
+    bottle_gap = 1.5;           // play per side
+    stick_out  = 8;             // bottle top above the case rim
+    sump_depth = 3.2;           // drip sump under each bottle, below the face the bottle stands on
+    sump_land  = 8;             // width of that face, inward from the bottle outline: the rim of the bottle stands on it
+    floor_t    = case_floor + sump_depth;   // the floor is thicker by the sump, so case_floor stays under it
+
+    post_in    = 9.7;           // post axis to the end wall
+    post_x     = bottle_x / 2 + bottle_gap + post_r;
+    bottle_h   = body_h + top_h;
+    cavity     = [post_x + post_in, (n_bottles * bottle_y + (n_bottles - 1) * bottle_gap) / 2 + bottle_gap];   // half size
+    seam       = floor_t + bottle_h - stick_out;
+    bottle_ys  = [for (i = [1 : n_bottles]) (i - (n_bottles + 1) / 2) * (bottle_y + bottle_gap)];
+    kit        = case_kit(cavity, seam);
+
+    bolts = [frame([-post_x, 0, seam]), frame([post_x, 0, seam])];
+    posts = [frame([-post_x, 0, seam], [0, 0, 180]), frame([post_x, 0, seam])];   // X points into the wall
+
+    echo(outer = kit.outer, seam = seam);
+    assert(n_bottles >= 1 && n_bottles == floor(n_bottles), "n_bottles: a whole number");
+    assert(kit.outer.y <= 299 && kit.outer.z <= 320, "too large for the H2D");
+    assert(post_x + thread_d / 2 + lid_hole_gap + 2 < cavity.x + groove_in, "bolt hole too close to the gasket groove");
+
+    // ---------------------------------------------------------------- labels
+
+    // tilt = false says "DO NOT OPEN" in one line instead of "DO NOT TILT OR OPEN", and centres the label again
+    module wide_label(tilt = true) translate([0, tilt ? 0 : -7.5]) {       // about 94 x 130, without the tilt words 94 x 115
+        translate([-27, 46]) sign_up();
+        translate([25, 46]) sign_no_tilt();
+        label_line("Toxic,", 11, [0, 4]);
+        label_line("3d printing", 11, [0, -11]);
+        label_line("resin liquid.", 11, [0, -26]);
+        if (tilt) {
+            label_line("DO NOT TILT", 10.5, [0, -46]);
+            label_line("OR OPEN", 10.5, [0, -61]);
+        } else label_line("DO NOT OPEN", 10.5, [0, -46]);
+    }
+    module narrow_label(tilt = true) {     // about 36 x 207, text runs up the wall
+        translate([0, 85]) scale(0.8) sign_no_tilt();
+        translate([0, 45]) scale(0.8) sign_up();
+        label_line("Toxic, 3d printing", 9, [-9, -42], 90);
+        label_line("resin liquid.", 9, [5, -42], 90);
+        label_line(tilt ? "DO NOT TILT OR OPEN" : "DO NOT OPEN", 8, [18, -42], 90);
+    }
+    narrow = 2 * (cavity.y - corner_r) < 100;            // flat width of the X walls
+    lid_label_s = min(0.84, 2 * (cavity.y + flange - 6) / 135);
+
+    // ---------------------------------------------------------------- parts
+
+    // Drip sump under one bottle, centred on it: a flat pocket inside the face the rim stands on, edges chamfered 0.8.
+    module sump() let (x = bottle_x / 2 - sump_land, y = bottle_y / 2 - sump_land, r = 6, c = 0.8, z = case_floor)
+        loft([[z, rrect(x - c, y - c, r - c)], [z + c, rrect(x, y, r)], [floor_t - c, rrect(x, y, r)],
+            [floor_t, rrect(x + c, y + c, r + c)], [floor_t + 1, rrect(x + c, y + c, r + c)]]);
+
+    module case_body() difference() {
+        union() {
+            difference() {
+                kit.case_outside();
+                kit.stack([[-1, floor_t], [0, floor_t + 1], [0, seam - 0.45], [0.5, seam + 0.05], [0.5, seam + 1]]);
+                for (y = bottle_ys) translate([0, y, 0]) sump();
+            }
+            // posts for the bolts, grown into the end walls
+            place(posts) column(post_in + 1, [[post_r, floor_t - 1 - seam], [post_r, -2], [post_r - 0.5, -0.4]]);
+        }
+        for (i = [0 : 3]) place(kit.walls[i]) translate([0, 0, -label_depth]) linear_extrude(label_depth + 1)
+            if (narrow && i % 2 == 1) narrow_label(tilt = false); else wide_label(tilt = false);
+    }
+
+    module case_lid() difference() {
+        union() {
+            kit.lid_shell();
+            // columns around the bolts; they end 0.8 mm above the posts, so the lid closes on its rim
+            place(posts) column(post_in, [[post_r - 0.8, 0.4], [post_r, 1.2], [post_r, recess + 0.5]]);
+        }
+        kit.engrave_lid() scale(lid_label_s) translate([0, -3.5]) wide_label();
+    }
+
+    module bottle() loft([[0, rrect(bottle_x / 2 - 1, bottle_y / 2 - 1, bottle_r - 1)], [1, rrect(bottle_x / 2, bottle_y / 2, bottle_r)],
+        [bottle_h - 1, rrect(bottle_x / 2, bottle_y / 2, bottle_r)], [bottle_h, rrect(bottle_x / 2 - 1, bottle_y / 2 - 1, bottle_r - 1)]]);
+
+    part("Bottle case") color(petg_case) case_body();
+    part("Bottle case gasket TPU", print = [180, 0, 0]) color(tpu) kit.gasket();
+    part("Bottle case lid", print = [180, 0, 0]) color(petg_lid) case_lid();
+    for (i = [1 : 4]) part(str("Bottle case foot ", i, " TPU")) color(tpu) place(kit.feet[i - 1]) foot();
+    for (i = [1 : len(bolts)]) {
+        b = bolts[i - 1].origin;
+        part(str("Bottle case washer ", i, " TPU")) color(tpu) translate([b.x, b.y, seam + lid_rim]) washer();
+        part(str("Bottle case bolt ", i, " half A"), print = [90, 0, 0]) color(petg_bolt) translate(b) bolt_half(1);
+        part(str("Bottle case bolt ", i, " half B"), print = [-90, 0, 0]) color(petg_bolt) translate(b) bolt_half(-1);
+    }
+    assembly("Bottles") for (i = [1 : n_bottles]) part(str("Bottle ", i), ref = true) color("dimgray")
+        translate([0, bottle_ys[i - 1], floor_t]) bottle();
+
+    joint("Bottle case bolts", at = bolts) { cut("Bottle case") post_thread(); cut("Bottle case lid") lid_bolt_hole(); }
+    joint("Bottle case feet", at = kit.feet) cut("Bottle case") foot_socket();
+
+
+    // ---------------------------------------------------------------- checks
+
+    for (n = ["Bottle case", "Bottle case lid", "Bottle case gasket TPU"]) check(len(bodies(n)) == 1, str(n, " is one solid"));
+    check(gap("Bottle case", "Bottle case lid") == 0, "bottles: the lid closes hard on the flange");
+    check(abs(seam - bounds("Bottle case gasket TPU")[0].z - squeeze) < 0.001, "bottles: the gasket lips reach into the case by the squeeze");
+    check(overlap("Bottle case gasket TPU", "Bottle case") > 0, "bottles: the case squeezes the gasket");
+    check(overlap("Bottle case gasket TPU", "Bottle case lid") > 0, "bottles: the gasket is a press fit in the lid");
+    for (i = [1 : 4]) check(overlap(str("Bottle case foot ", i, " TPU"), "Bottle case") > 0, str("bottles: foot ", i, " is a press fit"));
+    for (i = [1 : len(bolts)], n = case_bolt_halves("Bottle case", i)) check(gap(n, "Bottle case") >= 0.35, str(n, " runs free in its thread"));
+    check(travel("Bottle case bolt 1 half A", [0, 0, 10]) < thread_p, "bottles: the thread holds", state = "half a bolt");
+    check(travel("Bottle case bolt 1 half A", [0, 0, 30], turn = 360 / thread_p, about = frame(at + bolts[0].origin)) >= 30, "bottles: a bolt screws out", state = "half a bolt");
+    check(travel("Bottle case lid", [0, 0, 40]) >= 40, "bottles: the lid lifts off once the bolts are out", state = "bolts out");
+    check(overhang("Bottle case gasket TPU") == 0, "bottles: the gasket prints without support");
+    for (i = [1 : n_bottles]) check(gap(str("Bottle ", i), "Bottle case lid") >= 1, str("bottles: the lid clears bottle ", i));
+    for (i = [1 : n_bottles]) check(gap(str("Bottle ", i), "Bottle case") == 0, str("bottles: bottle ", i, " stands on the floor round its sump"));
+    check(abs(bounds("Bottle case")[1].z - bounds("Bottle 1")[1].z + stick_out) < 0.001, "bottles: the bottle stands 8 mm proud of the case rim, as before the sump");
+}
+
+// ================================================================ the two cases, side by side
+
+vat_case_half_x    = 146.1 + 3.0 + flange;          // as in vat_case: vat_hx + gap_x + flange
+bottle_case_half_x = 89 / 2 + 1.5 + post_r + 9.7 + flange;   // as in bottle_case: post_x + post_in + flange
+vat_case([0, 0, 0]);
+bottle_case([vat_case_half_x + case_gap + bottle_case_half_x, 0, 0]);
+
+// ---------------------------------------------------------------- states
+
+lids      = ["Vat case lid", "Vat case gasket TPU", "Bottle case lid", "Bottle case gasket TPU"];
+stops     = [for (i = [1 : 4]) str("Vat case stop ", i, " TPU")];
+bolt_sets = concat([for (i = [1 : 4]) each case_bolt_set("Vat case", i)], [for (i = [1 : 2]) each case_bolt_set("Bottle case", i)]);
+state("lid up") {
+    for (n = concat(lids, stops)) move(n, [0, 0, 80]);
+    for (n = bolt_sets) move(n, [0, 0, 120]);
+}
+state("bolts out") for (n = concat(bolt_sets, ["Vat case gasket TPU", "Bottle case gasket TPU"], stops)) hide(n);
+state("half a bolt") for (p = ["Vat case", "Bottle case"]) { hide(str(p, " washer 1 TPU")); hide(str(p, " bolt 1 half B")); }   // only to test the thread
+
+check(overlaps(except = concat(
+    [for (p = ["Vat case", "Bottle case"]) each concat([[str(p, " gasket TPU"), p], [str(p, " gasket TPU"), str(p, " lid")]],
+        [for (i = [1 : 4]) [str(p, " foot ", i, " TPU"), p]])],
+    [for (n = stops) [n, str("Vat ", n_vats, " lid")]])) == 0, "nothing else overlaps");
+check(abs(bounds("Bottle case")[0].x - bounds("Vat case")[1].x - case_gap) < 0.01, "the two cases stand case_gap apart");

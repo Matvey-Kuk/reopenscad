@@ -1,0 +1,49 @@
+// Requirements: a closed case for a board that gives off 2 W. A 40x10 fan blows in, the air
+//   leaves through a slot at the far end. The heat sink stays below 80 C in a 25 C room.
+//   PETG, Bambu H2D, 0.4 mm nozzle.
+// Decisions: the heat sink stands on a block of its own size 8 mm above the floor and never
+//   touches the case: PETG goes soft at about 70 C.
+//   hub=0: a closed hub would need a grid of 1.4 mm, which takes many times as long.
+//   The case is left without print settings, so it takes no heat: plastic warms so slowly that
+//   the solve would take several times as long. The heat sink then reads a little high.
+//   The solver is a rough estimate here (temperature rise +-50 %), so the limits leave room:
+//   with 4 W the answer was 82 -34/+29 C against 80, too close to call.
+// Not checked against a physical test.
+
+size = [90, 70, 44];            // inside
+t = 2;                          // wall
+petg = material("PETG");
+sink_at = [58, 35, 8];
+sink = [24, 24, 14];
+vent = [40, 20];                // width, height of the slot
+fan_z = 22;
+
+part("Case", material=petg) difference() {
+    translate([-t, -t, -t]) cube(size + [2*t, 2*t, 2*t]);
+    cube(size);
+    translate([-t, 35, fan_z]) rotate([0, 90, 0]) cylinder(h=t, d=38);
+    translate([size.x, 35 - vent.x/2, fan_z - vent.y/2]) cube([t, vent.x, vent.y]);
+}
+part("Fan", ref=true) translate([-t - 10, 15, fan_z - 20]) difference() {
+    cube([10, 40, 40]);
+    translate([0, 20, 20]) rotate([0, 90, 0]) cylinder(h=10, d=38);
+}
+part("Heatsink", material=material("AL6061-T6")) translate(sink_at - [12, 12, 0]) cube(sink);
+
+// a tight box keeps it fast: room for the fan to draw and for the slot to blow
+flow("cooling", in=[[-35, -6, -6], [120, 76, 50]], ambient=25, grid=2.5) {
+    fan("fan", at=frame([-t - 5, 35, fan_z], [0, 90, 0]), d=38, hub=0, type="40x10");
+    gate("slot", at=frame([size.x + t/2, 35, fan_z], [0, 90, 0]), size=[vent.y, vent.x]);
+    heat("Heatsink", watts=2);
+    probe("over the sink", at=sink_at + [0, 0, 24]);
+}
+
+check(flow_rate("slot", setup="cooling") >= 1.5, "at least 1.5 m3/h go through the case");
+check(temperature("Heatsink", setup="cooling") <= 80, "heat sink below 80 C");
+check(overlaps() == 0, "nothing overlaps");
+
+animation("showcase") {
+    shot(view=[-60, 25], sim="cooling", show="streamlines");
+    shot(4, show="temperature");
+    shot(3, show="streamlines");
+}

@@ -1,0 +1,637 @@
+// Requirements:
+// - User: copy the shared Formlabs vat design into a new design and design a case for 2 vats, one above the other.
+// - User: printable from PETG on a Bambu Lab H2D, with a TPU gasket.
+// - User: the case lid is fastened with bolts from the top.
+// - User: take the gasket approach from design mighty-badger (Zippo case).
+// - User: printed with a 0.8 mm nozzle, strictly 4 layers of thickness.
+// Decisions:
+// - User: the 4 layers apply to the walls only. Walls, fins and ribs = 4 lines (4 x 0.82 = 3.28).
+//   Floor and lid plate are free: 3.2 mm for stiffness.
+//   Exceptions: walls beside the gasket groove and bolts (bed width), and the solid flange and lid rim.
+// - All heights that matter are multiples of the 0.4 layer.
+// - H2D single-nozzle bed is 325 x 320 mm: the case is about 324 mm wide, printed flat.
+// - Vats stack natively: feet of the upper one sit in the clip notches of the lower lid (pitch 40.4). No shelf.
+// - User: bolts fully 3D printed, with handles, printed in two halves and glued along the section.
+//   User: 18 bolts of 7 mm with 44 mm handles were too many, too thin, handles too big.
+// - User: the bolts screw into the 4 inner stops. User then asked for a still larger diameter. So 4 bolts, 16 mm thread, pitch 4, into 4 posts in the cavity corners;
+//   the posts also locate the vats. Thread is 0.35 larger in the post and 0.15 smaller on the bolt.
+//   Halves lie on the section, so layers run along the bolt; two holes per half take 1.75 mm filament pins.
+//   16 mm is the limit at this case size: the front grip of the vat leaves no more room beside it. 20 mm would need a 317 mm deep case.
+// - User: nothing but the bolt halves is glued. The washer snaps over the 16 mm shank into a 13 mm groove under the collar;
+//   the stops slide into dovetail sockets in the lid and click over a 0.8 mm ridge; the main gasket is a press fit.
+// - User: lid ribs looked odd, some stopped short of the edge, and were sharp. Now every rib runs wall to wall or post to post,
+//   with a round edge and a flared foot.
+// - User: every part must have round or chamfered edges. Lid top 2 mm, case bottom 1.5 mm, seam 0.8 mm, the rest 0.4-1 mm.
+//   Exceptions: the bolt halves' glue faces, the gasket lips and the engraving.
+// - The bolt holes are inside the gasket line, so each bolt gets a TPU washer under its collar.
+// - Four bolts are far apart (up to 277 mm): lid 20 mm deep with ribs, and soft long gasket lips, to keep contact mid-side.
+//   Estimated only, not tested.
+// - Gasket as in mighty-badger: separate TPU ring pressed into a full-width lid groove (8 wide, base 8.1 x 1.6,
+//   0.05 interference per side), three leaning lips 2.8 mm high at 2.1 mm pitch, printed base-down.
+//   Rejected: the earlier single inward lip in a case groove.
+// - Differences from it: the groove is deeper, so the lid closes hard on the flange and sets the squeeze;
+//   lips are longer and lean more, so they bend instead of being crushed; squeeze 1.2.
+// - User: no flat ribs under the film, they could tear it; flat case floor; the pedestal is a frame along the whole wall.
+//   The frame reaches from the walls to the vat edge (opening 276 x 208), its inner edge is rounded.
+// - User: worried that the inner ribs could catch the film. The thin fins became thick round posts in the corners,
+//   and the inner edge of the frame is rounded, 3 mm radius.
+// - User: engrave on all four walls and the lid "Toxic, 3d printing resin liquid." and "Do not tilt or open" (in English) and a sign: keep lid up, do not
+//   turn over or tilt. Signs: "this way up" (two arrows over a bar) and a crossed-out tilted box.
+//   Engraved 0.8 mm (about one line): three wall lines stay behind it.
+// - Vat feet rest on that frame, so the film stays about 7 mm above the case floor surface.
+// - Hand room in front and behind; the four bolt posts locate the vats in Y, the side walls in X.
+// - User: long soft TPU stops that press on the same part of the vat lid where the feet of a stacked vat rest.
+//   Four stops hang from the case lid into the clip notches of the upper vat lid. They replace the flat pads on the bars.
+//   User: the loop version was too detailed to print well. Then: make them thicker. Now a plain solid block, 14 x 6.4 mm, about 22 mm long;
+//   length gives the softness. 0.6 mm longer than the gap (drawn uncompressed). Prints lying flat, 10-15% infill.
+// - User: keep the vats in the model as real objects (check_vats = true; false makes them grey background).
+// - User: do not make print files.
+// - Case lid is shown closed (user looks at sections); lid_up raises it. Bolts in place are stand-ins without thread;
+//   the real halves A and B lie next to the case, print 4 of each.
+// - Watertightness and the fit on real vats are untested: the vat model comes from a scan.
+//
+// ===== Source vat design, copied: its own brief =====
+// Requirements:
+// - Reverse-engineer the resin vat (tank) of a Formlabs printer from the scan Mesh_FormlabsVat.stl
+//   into real, editable SCAD.
+// - User: the film IS there, at the bottom; the scanner just did not capture it.
+//   Find the ribs it is stretched over and model them.
+// - Precision was not specified by the user.
+// Decisions:
+// - Assumed target: about 0.2 mm on functional surfaces, until the user says otherwise.
+// - Frame: Z up as in use, X/Y centred on the body, z = 0 at the four feet.
+// - Film rib = inner rounded bead around the opening (crest film_z). The film runs flat across it,
+//   bends over its outer side and is clamped in the groove by the screwed frame.
+// - In the scan the bead is bowed (crest z 2.5..3.9, highest mid long side); modelled flat at the mean.
+// - Scanned with the lid on, so lid and body are separate parts.
+// - User: lid edges and raised bars must be rounded as on the real part, no steps. They are built
+//   from smooth curves (sm, block, grip_solid), not from straight cuts.
+// - Checked zone by zone against the scan (six independent measurements); radii, corner pockets, wall
+//   recesses, latch groove and feet corrected from that. The part's bow and lid twist are not modelled.
+// - NOT visible in the scan, assumed: film thickness, lid underside, body interior (solid here),
+//   groove floor, slot depth, screw shanks.
+// @print object-case-lid rotate=[180, 0, 0]
+// @print object-gasket-tpu rotate=[180, 0, 0]
+// @print object-stop-1 rotate=[0, 90, 0]
+// @print object-stop-2 rotate=[0, 90, 0]
+// @print object-stop-3 rotate=[0, 90, 0]
+// @print object-stop-4 rotate=[0, 90, 0]
+
+/* [View] */
+show_lid = true;
+lid_lift = 0;       // raise the lid to look inside
+/* [Film] */
+film_z = 3.2;       // rib crest = film plane
+film_t = 0.125;     // assumed
+/* [Body] */
+body_top = 39.4;
+lip_z = 38.8;       // body/lid seam on the long sides
+groove_z = 6.5;     // groove floor (assumed)
+notch_y = 63;
+/* [Lid] */
+lid_t = 1.0;        // 0.9 measured in the centre
+/* [Hidden] */
+cs = 16;            // segments per corner
+
+function hx(z) = 143.09 + 0.036*z;    // drafted outer wall, half sizes
+function hy(z) = 103.27 + 0.049*z;
+
+// ---------- helpers ----------
+function rr(p) = [for (q = [0:3], i = [0:cs]) let (a = 90*q + 90*i/cs,
+    sx = (q == 0 || q == 3) ? 1 : -1, sy = q < 2 ? 1 : -1)
+    [sx*(p[0]-p[2]) + p[2]*cos(a), sy*(p[1]-p[2]) + p[2]*sin(a), p[3]]];
+// solid through stacked rounded rectangles [half x, half y, radius, z], z rising
+module loft(s) {
+    n = 4*(cs+1); m = len(s);
+    polyhedron([for (p = s) each rr(p)], concat(
+        [[for (i = [0:n-1]) i]], [[for (i = [n-1:-1:0]) (m-1)*n + i]],
+        [for (k = [0:m-2], i = [0:n-1]) let (j = (i+1)%n) each
+            [[k*n+i, (k+1)*n+i, (k+1)*n+j], [k*n+i, (k+1)*n+j, k*n+j]]]));
+}
+// closed profile of [half x, half y, radius, z], swept around the vat
+module ring(s) {
+    n = 4*(cs+1); m = len(s);
+    polyhedron([for (p = s) each rr(p)],
+        [for (k = [0:m-1], i = [0:n-1]) let (j = (i+1)%n, l = (k+1)%m) each
+            [[k*n+i, l*n+i, l*n+j], [k*n+i, l*n+j, k*n+j]]]);
+}
+module along_y(y0, y1) translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1-y0) children();   // 2D is x,z
+module along_x(x0, x1) translate([x0, 0, 0]) rotate([90, 0, 90]) linear_extrude(x1-x0) children();  // 2D is y,z
+module both_x() { children(); mirror([1, 0, 0]) children(); }
+module both_y() { children(); mirror([0, 1, 0]) children(); }
+
+// ---------- body ----------
+// film rib, from the opening over the crest down into the groove
+rib = [[123.05, 87.7, 14.3, film_z+0.8], [123.2, 87.85, 14.4, film_z+0.3], [123.6, 88.2, 14.8, film_z],
+       [124.8, 89.4, 16, film_z], [125.5, 90.1, 16.7, film_z+0.4], [126.1, 90.7, 17.3, film_z+1.2],
+       [126.4, 91.0, 17.6, film_z+2.2], [126.5, 91.1, 17.7, groove_z]];
+
+module body_ring() ring(concat(rib, [
+    [136.6, 101.6, 13, groove_z], [137.0, 101.9, 13.2, 5], [137.9, 102.5, 13, 3.5], [138.3, 102.8, 13.3, 3.1],
+    [142.7, 103.1, 17.5, 3.1], [hx(3.6), hy(3.6), 17.8, 3.6],
+    [hx(lip_z), hy(lip_z), 21, lip_z], [143.4, 102.9, 20, lip_z], [143.4, 102.9, 20, body_top],
+    [124.1, 88.5, 15.3, body_top]]));
+
+module notch() both_x() {
+    intersection() {
+        rotate([90, 0, 0]) translate([0, 0, -70]) linear_extrude(140) polygon([
+            [126.2, 36.3], [126.2, 17.6], [133.8, 17.3], [134.8, 16.2], [134.9, 13.55], [139.5, 13.4],
+            [140, 13.65], [140.6, 14.25], [141.2, 14.85], [141.8, 15.3], [142.9, 15.0], [143.5, 14], [143.2, 13], [141.3, 11.5],
+            [139.4, 11], [139.2, 8], [138.9, 2], [150, 2], [150, 36.3]]);
+        // end walls with rounded inner corners
+        block([[126.1, 152, notch_y, 1.1, 1, 0], [126.1, 152, notch_y-0.1, 1.1, 1, 4], [126.1, 152, notch_y-0.5, 1.1, 1, 11],
+            [126.1, 152, notch_y+0.1, 1.1, 1, 18], [126.1, 152, notch_y+0.6, 1.1, 1, 25], [126.1, 152, notch_y+0.8, 1.1, 1, 37]]);
+    }
+}
+module notch_ribs() both_x() for (i = [-3:3]) along_y(16.8*i-0.9, 16.8*i+0.9)
+    polygon([[138, 3.6], [138.95, 3.6], [140.25, 7], [141.6, 11], [141.8, 12], [138, 12]]);
+
+module feet() both_x() both_y() along_x(141.65, 143.2)
+    polygon([[74.8, 3.7], [75, 2.9], [76, 2.35], [77, 1.3], [78, 0.5], [79.4, 0], [84.1, 0], [85.2, 0.3],
+        [86.2, 1.05], [87.2, 2.1], [88, 2.7], [88.8, 3.1], [88.8, 3.7]]);
+
+module underside_pockets() {
+    both_x() both_y() translate([139.3, 65, -1]) linear_extrude(9) offset(0.9, $fn = 24) offset(-0.9) square([2.1, 25]);
+    // locating holes, through the clamp frame into the body
+    both_x() both_y() translate([121, 98.1, 0]) cylinder(d = 3.2, h = 8.5, $fn = 32);
+    // pockets between the rib and the clamp frame, split by a diagonal web
+    difference() {
+        loft([[127.4, 92.2, 9.2, 5], [127.4, 92.2, 9.2, 8.8]]);
+        loft([[126.6, 91.2, 17.8, 4], [126.6, 91.2, 17.8, 10]]);
+        cube([226, 300, 30], center = true);
+        cube([300, 154, 30], center = true);
+        both_x() both_y() translate([123.5, 88.3, 5]) rotate(45) cube([12, 1.6, 20], center = true);
+    }
+    // pockets between the clamp frame and the corner wall
+    difference() {
+        loft([[140.9, 101.6, 15.9, 5], [140.9, 101.6, 15.9, 8.5]]);
+        loft([[136.1, 101, 12.9, 4], [136.1, 101, 12.9, 10]]);
+        cube([252, 300, 30], center = true);
+        cube([300, 183, 30], center = true);
+    }
+    // corners: the outer wall is a thin lip
+    intersection() {
+        loft([[141.3, 101.8, 16.2, 0], [141.3, 101.8, 16.2, groove_z]]);
+        both_x() both_y() translate([125, 90.5, -1]) cube([30, 30, 20]);
+    }
+}
+// pads on the inner wall, only seen on the -X side
+module pads() both_y() along_y(59.3, 73.4) polygon([[-125, 24.2], [-119, 24.2], [-118.4, 24.8],
+    [-118.3, 26], [-119, 30], [-120.3, 36], [-120.6, body_top], [-125, body_top]]);
+
+// grip at the front-left
+grip_x = [-126.1, -58.3];
+grip_bottom = [[-134, 28.75], [-131, 28.6], [-126.5, 28.4], [-125, 28], [-107.5, 21.85], [-106, 21.1], [-105, 20.2],
+    [-104.3, 18.8], [-104, 17.5], [-90, 17]];
+// latch tab of the lid; tab and recess are bevelled, together they show the V groove
+module tab_shape(d = 0) offset(delta = d) offset(1.2, $fn = 32) offset(-1.2, $fn = 32)
+    polygon([[-119.6, 45.4], [-119, 42.4], [-117, 35.2], [-116, 34.4], [-104.5, 34.4], [-103.3, 35.2], [-101, 42.4], [-100.4, 45.4]]);
+module tab() difference() {
+    intersection() {
+        hull() { along_y(-132.3, -132.25) tab_shape(-0.55); along_y(-131.7, -130.6) tab_shape(); }
+        along_x(-125, -95) polygon([[-132.25, 30], [-132.25, 36.5], [-132.05, 44.2], [-125, 44.2], [-125, 30]]);
+    }
+    along_y(-133, -131.6) { translate([-113.15, 34]) square([1.95, 2.15]); translate([-108.8, 34]) square([2.85, 2.15]); }
+}
+module tab_recess() {
+    hull() { along_y(-134, -132.4) tab_shape(0.75); along_y(-131.85, -131.8) tab_shape(0.2); }
+    along_y(-132, -130.4) tab_shape(0.2);
+}
+module grip() difference() {
+    union() {
+        grip_solid([for (a = [0:15:90]) [1-sin(a), grip_bottom, 1-cos(a)], [0, tray_curve, -lid_t-0.1]], -99, [2, -106.6, 2]);
+        intersection() {   // lower tab
+            along_y(-132.4, -128.5) offset(1.2, $fn = 32) offset(-1.2, $fn = 32) polygon([[-119.6, 33], [-119.2, 29.5], [-117.8, 26],
+                [-116.75, 24.8], [-103.2, 24.8], [-102.15, 26], [-101, 29.5], [-100.7, 33]]);
+            along_x(-125, -95) polygon(concat(sm([[-132.3, 31.5], [-132.2, 28], [-131.95, 25.4], [-131.4, 24.8], [-130.6, 25.1],
+                [-129.8, 26.3], [-129.2, 28], [-128.5, 29]]), [[-128.5, 31.5]]));
+        }
+    }
+    tab_recess();
+}
+// shallow recess in the back wall, following its draft; 2D outline is x,z
+module wall_recess(d) intersection() {
+    along_x(-130, 130) polygon([[hy(0)-d, 0], [hy(38)-d, 38], [112, 38], [112, 0]]);
+    along_y(90, 112) children();
+}
+module front_panel() mirror([0, 1, 0]) {
+    wall_recess(0.15) translate([80.1, -1]) square([33, 37.4]);
+    wall_recess(0.5) difference() {   // groove around the panel
+        translate([80.1, -1]) square([33, 37.4]);
+        translate([81.8, 5]) offset(2.5, $fn = 32) offset(-2.5) square([29.8, 29.8]);
+    }
+}
+module back_panel() wall_recess(0.2) translate([69.8, 17]) offset(3.5, $fn = 32) offset(-3.5) square([49.4, 19]);
+
+module body() union() {
+    difference() {
+        body_ring();
+        notch(); underside_pockets(); front_panel(); back_panel();
+    }
+    notch_ribs(); feet(); pads();
+    difference() { grip(); translate([-130, -101, 0]) cube([80, 20, 60]); }
+}
+
+// ---------- film and its clamp ----------
+function grow(p, d, dz = 0) = [p[0]+d, p[1]+d, p[2]+d, p[3]+dz];
+module film() difference() {   // outer skin minus the rib shape it is stretched over
+    loft([grow(rib[3], 0.05, -film_t), grow(rib[4], 0.7*film_t, -0.7*film_t), grow(rib[5], film_t), grow(rib[6], film_t),
+        grow(rib[7], film_t, -film_t), [135.6, 100.5, 12.4, groove_z-film_t], [135.6, 100.5, 12.4, groove_z]]);
+    loft([rib[3], rib[4], rib[5], rib[6], rib[7], grow(rib[7], 0, 1)]);
+    both_x() both_y() translate([121, 98.1, 0]) cylinder(d = 3.2, h = 10, $fn = 32);
+}
+screws = concat(
+    [for (s = [-1, 1], y = [-62.8, -31.4, 0, 31.4, 62.8]) [s*131.5, y]],
+    [[131.3, 86.4], [-131.6, -86.3]],
+    [for (s = [-1, 1], t = [-1, 1]) [s*126.8, t*93.9]],
+    [for (t = [-1, 1], x = [-90.5, -54.3, -18.2, 18.2, 54.3, 90.5]) [x, t*96.35]]);
+module clamp() {
+    difference() {
+        loft([[135.5, 100.4, 12.3, 5.6], [135.8, 100.7, 12.6, 5.9], [135.8, 100.7, 12.6, groove_z-film_t]]);
+        loft([[128, 92.8, 9.4, 5], [127.6, 92.4, 9, 6], [127.6, 92.4, 9, 7]]);
+        both_x() both_y() translate([121, 98.1, 0]) cylinder(r = 1.6, h = 10, $fn = 32);
+    }
+    for (p = screws) translate([p[0], p[1], 3.7]) difference() {
+        cylinder(d1 = 4.4, d2 = 5.4, h = 2.2, $fn = 32);
+        translate([0, 0, -1]) cylinder(d = 2, h = 2.2, $fn = 6);
+    }
+}
+
+// ---------- smooth shapes ----------
+// Catmull-Rom curve through the points
+function cr(a, b, c, d, t) = 0.5*(2*b + (c-a)*t + (2*a-5*b+4*c-d)*t*t + (3*b-a-3*c+d)*t*t*t);
+function sm(p, n = 6) = let (m = len(p)-1) [for (i = [0:m-1], k = [0:n-1])
+    cr(p[max(i-1, 0)], p[i], p[i+1], p[min(i+2, m)], k/n), p[m]];
+// block along Y, solid through slices [x0, x1, half y, corner r at x0, corner r at x1, z]
+function slice(s) = [for (q = [0:3], i = [0:8]) let (a = 90*q + 90*i/8, right = q == 0 || q == 3, r = right ? s[4] : s[3])
+    [(right ? s[1]-r : s[0]+r) + r*cos(a), (q < 2 ? 1 : -1)*(s[2]-r) + r*sin(a), s[5]]];
+module block(s) {
+    n = 36; m = len(s);
+    polyhedron([for (p = s) each slice(p)], concat(
+        [[for (i = [0:n-1]) i]], [[for (i = [n-1:-1:0]) (m-1)*n + i]],
+        [for (k = [0:m-2], i = [0:n-1]) let (j = (i+1)%n) each
+            [[k*n+i, (k+1)*n+i, (k+1)*n+j], [k*n+i, (k+1)*n+j, k*n+j]]]));
+}
+// Grip-shaped solid whose layers follow a height curve z(y).
+// levels: [inset, height curve, height above it]; back: y of the open end;
+// flare [amount, y0, width]: sides swing outward behind y0, to blend into the rim.
+grip_front = -132.4;
+function grip_side(d, back, fl) = let (r = max(5.4-d, 1.5), y0 = grip_front+d+r) concat(
+    [for (i = [0:8]) [grip_x[0]+d+r*(1-sin(90*i/8)), grip_front+d+r*(1-cos(90*i/8))]],
+    [for (i = [1:30]) let (y = y0+(back-y0)*i/30) [grip_x[0]+d-fl[0]*pow(min(1, max(0, y-fl[1])/fl[2]), 2), y]]);
+module grip_solid(levels, back, fl = [0, 0, 1]) {
+    c = 39; n = 2*c; m = len(levels); w = grip_x[0]+grip_x[1];
+    polyhedron([for (l = levels) let (s = grip_side(l[0], back, fl)) each concat(
+            [for (i = [0:c-1]) [w-s[i][0], s[i][1], lookup(s[i][1], l[1])+l[2]]],
+            [for (i = [c-1:-1:0]) [s[i][0], s[i][1], lookup(s[i][1], l[1])+l[2]]])],
+        concat(
+            [for (i = [0:c-2]) each [[i, i+1, n-2-i], [i, n-2-i, n-1-i]]],
+            [for (i = [0:c-2]) let (o = (m-1)*n) each [[o+n-2-i, o+i+1, o+i], [o+n-1-i, o+n-2-i, o+i]]],
+            [for (k = [0:m-2], i = [0:n-1]) let (j = (i+1)%n) each
+                [[k*n+i, (k+1)*n+i, (k+1)*n+j], [k*n+i, (k+1)*n+j, k*n+j]]]));
+}
+// floor of the lid tray over the grip, [y, z]
+tray_curve = sm([[-134, 43.3], [-127, 43.3], [-120, 43.25], [-116, 43.05], [-112, 42.35], [-107.5, 41.15],
+    [-104, 40.75], [-100, 40.7], [-95, 40.7]]);
+
+// ---------- lid ----------
+// S-shaped wall between two levels: [half x, half y, radius, z]
+module rim_pocket() loft([[126.9, 98.9, 6.4, 40.7], [127.8, 99.8, 7.1, 40.9], [128.5, 100.5, 7.8, 41.5],
+    [129.3, 101.3, 8.6, 42.4], [129.9, 101.9, 9.2, 42.85], [130.8, 102.8, 10.1, 43.06], [130.8, 102.8, 10.1, 50]]);
+module center_pocket() loft([[110.5, 70, 12.2, 37.45], [111.45, 70.95, 13.2, 37.7], [112.25, 71.75, 14, 38.4],
+    [113.65, 73.15, 15.2, 39.8], [114.6, 74.1, 15.8, 40.45], [115.6, 75.1, 16.8, 40.72], [115.6, 75.1, 16.8, 50]]);
+module skirt_edge() {
+    both_x() both_y() along_y(88, 120) polygon(concat(
+        sm([[-147, 31.2], [-142, 31.5], [-138, 32.2], [-136.3, 33], [-135, 34.2], [-133.8, 35.6],
+            [-132.4, 37.2], [-131, 38.2], [-128.5, lip_z]]), [[1, lip_z], [1, 29], [-150, 29], [-150, 31.2]]));
+    both_x() both_y() along_x(137, 150) polygon(concat([[-1, 29], [-1, 36]],
+        sm([[62.5, 36], [64, 35.7], [66, 34.0], [68, 32.6], [70, 31.7], [73, 31.25], [80, 31.2]]), [[88, 31.2], [88, 29]]));
+}
+module bar() block([[138.7, 145.8, 62.1, 2, 0.8, 42.3], [139.3, 145.78, 61.5, 2, 0.8, 43], [139.9, 145.72, 60.8, 2, 0.8, 44],
+    [140.4, 145.63, 60, 2, 0.8, 45.4], [140.9, 145.55, 59.3, 2, 0.8, 46.6], [141.5, 145.42, 58.7, 1.8, 0.8, 47.4],
+    [142.0, 145.2, 58.1, 1.4, 0.7, 47.8], [142.8, 144.7, 57.3, 0.9, 0.5, 48]]);
+module clip_notch() block([[141.7, 151, 4.2, 0.6, 1, 40.4], [141.35, 151, 4.55, 0.7, 1, 40.6], [141.1, 151, 5.1, 0.8, 1, 41.2],
+    [141.0, 151, 6.1, 0.9, 1, 42.2], [140.8, 151, 6.75, 1, 1, 42.8], [140.3, 151, 7.2, 1.4, 1, 43.06], [140.3, 151, 7.2, 1.4, 1, 45]]);
+
+module lid() difference() {
+    union() {
+        difference() {
+            loft([[146.1, 105.7, 20, 31.2], [146.05, 105.3, 20, lip_z], [145.85, 105, 19.4, 42.2], [145.65, 104.85, 19.1, 42.7],
+                [145.35, 104.55, 18.9, 42.97], [144.85, 104.05, 18.4, 43.05]]);
+            rim_pocket();
+            center_pocket();
+            // underside
+            difference() {
+                union() {
+                    loft([[hx(30)+0.1, hy(30)+0.04, 20.1, 30], [hx(lip_z)+0.1, hy(lip_z)+0.04, 20.9, lip_z]]);
+                    loft([[143.6, 103.1, 20, lip_z-1], [143.6, 103.1, 20, 43.05-lid_t]]);
+                }
+                loft([[128.6, 100.6, 7.9, 40.7-lid_t], [131, 103.4, 10.3, 43.1-lid_t], [131, 103.4, 10.3, 45]]);
+                loft([[111.6, 71.1, 13.3, 37.45-lid_t], [116, 75.5, 17.2, 40.7-lid_t], [116, 75.5, 17.2, 45]]);
+                both_x() both_y() translate([139.2, 74, 40.7-lid_t]) cube([10, 15, 5]);
+            }
+            both_x() both_y() translate([0, 81.6, 0]) clip_notch();
+            skirt_edge();
+        }
+        both_x() bar();
+        // cover of the grip, rounded rim
+        grip_solid([[0.9, tray_curve, -lid_t], [0.7, tray_curve, -0.5], [0.4, tray_curve, 0.3], [0.36, tray_curve, 1.4],
+            [0.6, tray_curve, 2.05], [1.0, tray_curve, 2.3], [1.6, tray_curve, 2.4]], -102, [2, -106.8, 2]);
+        // tray floor under the cut-away main rim
+        along_x(grip_x[0]+0.5, grip_x[1]-0.5) polygon([[-103, 40.7-lid_t], [-103, 41], [-98, 41], [-98, 40.7-lid_t]]);
+        tab();
+    }
+    // tray, opening into the main lid with flared sides
+    grip_solid([[6.4, tray_curve, 0], [5.2, tray_curve, 0.2], [4.4, tray_curve, 0.8], [3.7, tray_curve, 1.7],
+        [3.2, tray_curve, 2.2], [2.5, tray_curve, 2.41], [2.5, tray_curve, 9]], -96.1, [5.2, -107, 8.5]);
+    rim_pocket();
+    // room for the grip body
+    along_x(grip_x[0]-2.1, grip_x[1]+2.1) polygon(concat(
+        [for (q = tray_curve) if (q[0] > -130 && q[0] < -101.7) [q[0], q[1]-lid_t]], [[-101.7, 30], [-130, 30]]));
+}
+
+
+// ==================== CASE ====================
+/* [Printing] */
+line_w = 0.82;       // 0.8 mm nozzle
+layer_h = 0.4;
+n_thick = 4;         // lines per wall
+/* [Case] */
+check_vats = true;   // true: vats are real objects for fit checks; false: grey background only
+lid_up = 0;          // raise the case lid (exploded view)
+lid_flip = false;    // show the case lid and gasket in their print pose (top face down)
+stack_pitch = 40.4;  // upper vat sits in the lower lid
+gap_x = 3.8;         // vat lid to side wall
+case_wall = n_thick*line_w;
+case_floor = 3.2;
+foot_pad = 4;        // vat feet above the case floor
+lid_rim = 20;       // deep, against bowing between the four bolts
+lid_plate = 3.2;
+/* [Label] */
+label_depth = 0.8;
+label_size = 11;     // capital height, about
+warning_size = 13;
+label_fn = 8;        // these three are tuned so that the engraving gives a closed mesh
+label_dx = 0.013;
+label_dy = 0.017;
+lid_dx = 0.1944;          // the same for the lid
+lid_dy = 0.1096;
+/* [Bolts] */
+thread_d = 16;       // printed bolt, major diameter
+thread_p = 4;
+thread_t = 1.5;      // thread depth
+thread_gap = 0.35;   // radial clearance in the post and the lid
+thread_len = 22;     // engagement in the post
+collar_r = 13;
+grip_w = 36;         // handle
+grip_h = 17;
+grip_t = 14;
+washer_h = 2;        // TPU washer, sits in a groove under the bolt collar
+neck_d = 13;         // groove floor; the washer hole is 0.2 larger
+post_x = 139.7; post_y = 114.8; post_r = 11.2;
+/* [Gasket] */
+groove_in = 0.74;    // groove starts this far outside the cavity wall
+groove_w = 8;
+gasket_base = 1.6;
+gasket_press = 0.05; // press fit per side
+lip_h = 2.8;         // free lip height
+lip_lean = 1.6;      // sideways lean of the lip tip
+squeeze = 1.2;       // lip compression with the lid closed hard
+lip_t = 0.9;
+lip_pitch = 2.1;
+lip_n = 3;
+/* [Hidden] */
+vat_hx = 146.1; vat_hy = 105.7; vat_top = 48;
+cav_y0 = -134.4; cav_y1 = 127;
+cx = vat_hx + gap_x; cy = (cav_y1-cav_y0)/2; yc = (cav_y1+cav_y0)/2; cr0 = 12;
+flange = 12; flange_h = 10;
+vat_z = case_floor + foot_pad;
+recess = lid_rim - lid_plate;
+lid_gap = 14;        // vat bars to the case lid plate
+zt = vat_z + stack_pitch + vat_top + lid_gap - recess;   // case/lid seam
+// soft stops, in the clip notches of the upper vat lid
+stop_y = 81.6; stop_x = 142.2; stop_t = 16*layer_h; stop_w = 14; stop_tab = 4;
+stop_dove = 3;       // dovetail undercut per side
+stop_gap = 0.1;
+stop_tip = 7.2;      // notch floor is 8.4 wide
+stop_tip_h = 9;      // the notch is 7.6 deep, above it the stop is full width
+stop_squeeze = 0.6;
+stop_len = recess + zt - (vat_z + 2*stack_pitch) + stop_squeeze;
+groove_depth = gasket_base + lip_h - squeeze;
+lid_in = -0.7;       // inner face of the lid rim
+function P(o, z) = [cx+o, cy+o, cr0+o, z];
+bolts = [for (s = [-1, 1], t = [-1, 1]) [s*post_x, t*post_y]];   // vat coordinates
+grip_z = lid_rim + washer_h;
+echo(outer = [2*(cx+flange), 2*(cy+flange), zt+lid_rim], bolts = len(bolts), squeeze = squeeze);
+assert(2*(cx+flange) <= 324, "too wide for one H2D nozzle");
+assert(2*(cy+flange) <= 318, "too deep for the H2D bed");
+
+// ---------- printed bolt; z = 0 is the case/lid seam ----------
+function tooth(t) = let (u = abs(t-0.5)*thread_p, c = (thread_p-2*thread_t)/4) thread_t*min(1, max(0, (u-c)/thread_t));
+module thread(gap, z0, h) translate([0, 0, z0]) rotate(360*z0/thread_p)
+    linear_extrude(h, twist = -360*h/thread_p, slices = ceil(h/thread_p*12))
+        polygon([for (i = [0:23]) let (r = thread_d/2 - tooth((i+0.37)/24) + gap) [r*cos(15*i+5.55), r*sin(15*i+5.55)]]);
+module bolt_whole() union() {
+    intersection() {
+        thread(-0.15, -thread_len, thread_len+1);   // undersized a little: 0.8 nozzle
+        translate([0, 0, -thread_len]) cylinder(d1 = thread_d-2*thread_t, d2 = 60, h = 26, $fn = 36);   // tip lead-in
+    }
+    translate([0, 0, 0.2]) cylinder(d1 = thread_d-2*thread_t, d2 = thread_d, h = thread_t, $fn = 36);
+    translate([0, 0, 0.2+thread_t]) cylinder(d = thread_d, h = lid_rim-1-thread_t, $fn = 36);
+    translate([0, 0, lid_rim-0.81]) cylinder(d1 = thread_d, d2 = thread_d-1.2, h = 0.6, $fn = 36);
+    translate([0, 0, lid_rim-1]) cylinder(d = neck_d, h = washer_h+2, $fn = 36);   // washer groove
+    translate([0, 0, grip_z]) cylinder(r1 = collar_r-0.6, r2 = collar_r, h = 0.6, $fn = 48);
+    translate([0, 0, grip_z+0.59]) cylinder(r = collar_r, h = 2.4, $fn = 48);
+    translate([0, 0, grip_z+2.9]) cylinder(r1 = collar_r, r2 = 8.5, h = 5, $fn = 48);
+    // wing handle, bevelled edges, in the plane of the section
+    translate([0, 0, grip_z+2]) hull() for (e = [[grip_t/2, 1.2], [grip_t/2-1.2, 0]])
+        rotate([90, 0, 0]) translate([0, 0, -e[0]]) linear_extrude(2*e[0]) offset(delta = -e[1]) grip2d(40);
+}
+module grip2d(n) hull() {
+    translate([-10, 0]) square([20, 2]);
+    for (x = [-1, 1]) translate([x*(grip_w/2-6), grip_h-6]) circle(r = 6, $fn = n);
+}
+module bolt_half(side) difference() {   // side 1: y > 0, -1: y < 0
+    bolt_whole();
+    translate([-50, side > 0 ? -50 : 0, -40]) cube([100, 50, 100]);
+    for (x = [-10, 10]) translate([x, 0, grip_z+12]) rotate([90, 0, 0]) cylinder(d = 2, h = 8, center = true, $fn = 24);
+}
+// light stand-in for the assembled view: no thread
+module bolts_shown() for (b = bolts) translate([b[0], b[1], zt+lid_up]) {
+    translate([0, 0, -thread_len]) cylinder(d = thread_d-2*thread_t-0.1, h = grip_z+thread_len+1, $fn = 24);
+    translate([0, 0, grip_z]) cylinder(r = collar_r, h = 3, $fn = 32);
+    translate([0, 0, grip_z+2]) rotate([90, 0, 0]) translate([0, 0, -grip_t/2]) linear_extrude(grip_t) grip2d(24);
+}
+module washers() for (b = bolts) translate([b[0], b[1], zt+lid_rim+lid_up]) rotate_extrude($fn = 48)
+    let (a = neck_d/2+0.1, c = collar_r, h = washer_h, e = 0.4)
+        polygon([[a+e, 0], [c-e, 0], [c, e], [c, h-e], [c-e, h], [a+e, h], [a, h-e], [a, e]]);
+// one real pair, lying on the section next to the case; print 4 of each
+module bolt_half_flat(side) translate([200, side*40, 0]) rotate([side*90, 0, 0]) translate([0, 0, -10]) bolt_half(side);
+// corner post for a bolt, grown into the front or back wall; t: -1 front, 1 back
+module post_shape(sx, t, r) hull() for (y = [post_y, 140]) translate([sx*post_x, t*y]) circle(r = r, $fn = 48);
+module post(sx, t) intersection() {
+    union() {
+        translate([0, 0, vat_z-1]) linear_extrude(zt-2-vat_z+1) post_shape(sx, t, post_r);
+        hull() {
+            translate([0, 0, zt-2.01]) linear_extrude(0.01) post_shape(sx, t, post_r);
+            translate([0, 0, zt-0.41]) linear_extrude(0.01) post_shape(sx, t, post_r-1.6);
+        }
+    }
+    translate([0, yc, 0]) loft([P(1, 0), P(1, zt)]);
+}
+// ---------- label, 2D, centred, about 220 x 56 ----------
+module sign_up() {   // this way up
+    for (x = [-10, 10]) translate([x, 0]) { translate([-2.6, -14]) square([5.2, 22]); polygon([[-8, 6], [8, 6], [0, 21]]); }
+    translate([-19, -21]) square([38, 4]);
+}
+module sign_no_tilt() {   // crossed-out tilted box
+    difference() { circle(r = 22, $fn = 40); circle(r = 18.6, $fn = 40); }
+    rotate(-45) square([39, 3.4], center = true);
+    rotate(20) difference() { square([23, 19], center = true); square([17.6, 13.6], center = true); }
+}
+// cut in four separate passes; the small x shifts keep letter stems of different lines from lining up,
+// which broke the boolean result
+module label_line(t, size, x, y) translate([x+label_dx, y+label_dy])
+    text(t, size = size, font = "Liberation Sans:style=Bold", halign = "center", $fn = label_fn);
+module label2d(part) {
+    if (part == 0) {
+        translate([-89, 10.5]) scale(0.9) sign_up();
+        translate([87, 10.5]) scale(0.9) sign_no_tilt();
+        label_line("Toxic,", label_size, 0, 19.5);
+    }
+    if (part == 1) label_line("3d printing", label_size, 0.37, 4.5);
+    if (part == 2) label_line("resin liquid.", label_size, -0.29, -10.5);
+    if (part == 3) label_line("DO NOT TILT OR OPEN", warning_size, 0.53, -31.5);
+}
+// label cutter for one wall; exact axis swaps instead of rotate(), so the cut stays clean
+// dir: outward normal of the wall [x, y]; the text runs to the right seen from outside
+module wall_label(dir, part) {
+    d = (dir[0] == 0 ? cy : cx) + case_wall - label_depth;
+    multmatrix([[-dir[1], 0, dir[0], dir[0]*d], [dir[0], 0, dir[1], dir[1]*d + yc],
+                [0, 1, 0, (zt-flange_h-(flange-case_wall))/2 + 0.5], [0, 0, 0, 1]])
+        linear_extrude(label_depth+1) label2d(part);
+}
+module wall_labels(part) for (d = [[0, -1], [0, 1], [-1, 0], [1, 0]]) wall_label(d, part);
+module case_labelled() difference() {
+    case_plain();
+    for (p = [0:3]) wall_labels(p);
+}
+module case_body() difference() { case_labelled(); bolt_threads(); }
+module bolt_threads() for (b = bolts) translate([b[0], b[1], zt]) {
+    thread(thread_gap, -thread_len-2, thread_len+2.5);
+    translate([0, 0, -1.6]) cylinder(d1 = thread_d-2*thread_t, d2 = thread_d+2*thread_gap+1, h = 2.6, $fn = 36);
+}
+module case_plain() union() {
+    difference() {
+        translate([0, yc, 0]) difference() {
+            loft([P(case_wall-1.5, 0), P(case_wall, 1.5), P(case_wall, zt-flange_h-(flange-case_wall)),
+                P(flange, zt-flange_h), P(flange, zt-0.8), P(flange-0.8, zt)]);
+            loft([P(0, vat_z), P(0, zt-0.45), P(0.5, zt+0.05), P(0.5, zt+1)]);
+        }
+        // flat floor inside the pedestal frame; centred on the vat
+        loft(concat([[138, 104, 10, case_floor]], [for (a = [0:15:90]) let (d = 3*(1-cos(a))) [138+d, 104+d, 10+d, vat_z-3+3*sin(a)]],
+            [[141, 107, 13, vat_z+1]]));
+    }
+    for (sx = [-1, 1], t = [-1, 1]) post(sx, t);
+}
+module lid_label(part) translate([0, yc, zt+lid_rim-label_depth]) linear_extrude(label_depth+1) translate([lid_dx, lid_dy]) scale(1.2) label2d(part);
+module case_lid() difference() {
+    lid_plain();
+    for (p = [0:3]) lid_label(p);
+}
+module dovetail(g, up, h) polygon([for (p = [[1, up], [-1, up], [-1, -h], [1, -h]])
+    [p[0]*(stop_w/2+stop_dove+g+p[1]*stop_dove/stop_tab), p[1]]]);
+module rib2d() let (w = case_wall/2, z0 = zt+4, z1 = zt+recess) polygon(concat(
+    [for (a = [180:22.5:360]) [w*cos(a), z0+w+w*sin(a)]], [[w, z1-2], [w+2, z1], [w+2, z1+0.37], [-w-2, z1+0.37], [-w-2, z1], [-w, z1-2]]));
+module lid_plain() difference() {
+    lid_solid();
+    for (b = bolts) translate([b[0], b[1], zt]) let (r = thread_d/2+thread_gap) rotate_extrude($fn = 36)
+        polygon([[0, -1], [r+2, -1], [r+0.6, 0.4], [r, 1], [r, lid_rim-0.6], [r+0.7, lid_rim+0.1], [r+0.7, lid_rim+1], [0, lid_rim+1]]);
+}
+module lid_solid() {
+    translate([0, yc, 0]) difference() {
+        loft([P(flange-0.8, zt), P(flange, zt+0.8), P(flange, zt+lid_rim-2), P(flange-2, zt+lid_rim)]);
+        loft([P(lid_in+0.5, zt-1), P(lid_in+0.5, zt), P(lid_in, zt+0.5), P(lid_in, zt+recess)]);   // lead-in over the vat bars
+        ring([P(groove_in, zt-1), P(groove_in+groove_w, zt-1),
+            P(groove_in+groove_w, zt+groove_depth), P(groove_in, zt+groove_depth)]);
+    }
+    // stiffening ribs, clear of the vat bars
+    // ends sit inside the rim or the bolt columns, short of the gasket groove
+    for (y = [-58, 0, 58]) translate([0, y, 0]) along_x(-cx+0.33, cx-0.33) rib2d();
+    for (t = [-1, 1]) translate([0, t*post_y, 0]) along_x(-post_x+9.7, post_x-9.7) rib2d();
+    for (x = [-60, 60]) translate([x, 0, 0]) along_y(yc-cy+0.33, yc+cy-0.33) rib2d();
+    // columns that carry the bolt load down to the posts
+    intersection() {
+        for (sx = [-1, 1], t = [-1, 1]) hull() {
+            translate([0, 0, zt+0.4]) linear_extrude(0.01) post_shape(sx, t, post_r-0.8);
+            translate([0, 0, zt+1.2]) linear_extrude(recess-0.7) post_shape(sx, t, post_r);
+        }
+        translate([0, yc, 0]) loft([P(0, zt), P(0, zt+lid_rim)]);
+    }
+    // dovetail sockets for the TPU stops: slide in from the inside, over a small ridge that keeps them there
+    both_x() both_y() translate([0, stop_y, zt+recess]) difference() {
+        let (w = stop_w/2+stop_dove+4*line_w) hull() {
+            translate([stop_x-2.9, -w, -stop_tab+1]) cube([cx-stop_x+2.9+0.21, 2*w, stop_tab-0.5]);
+            translate([stop_x-1.9, -w+1, -stop_tab]) cube([cx-stop_x+1.9+0.21, 2*w-2, 0.5]);
+        }
+        difference() {
+            along_x(stop_x-4, stop_x+stop_t+0.1) {
+                dovetail(stop_gap, 0.05, stop_tab+1);
+                polygon([[-7.05, -3.3], [7.05, -3.3], [8.3, -4.55], [-8.3, -4.55]]);   // chamfered mouth
+            }
+            hull() { translate([stop_x-2.4, -4.5, 0]) cube([2.2, 9, 1]); translate([stop_x-1.8, -4, -0.8]) cube([1, 8, 1]); }
+        }
+    }
+}
+module gasket() translate([0, yc, zt+groove_depth]) let (a = groove_in-gasket_press, b = groove_in+groove_w+gasket_press,
+        c0 = groove_in+0.95, zb = -gasket_base)
+    ring(concat([P(a, zb)],
+        [for (i = [0:lip_n-1]) let (c = c0+i*lip_pitch) each [P(c-0.65, zb), P(c+lip_lean-lip_t/2, zb-lip_h), P(c+lip_lean+lip_t/2, zb-lip_h), P(c+0.65, zb)]],
+        [P(b, zb), P(b, 0), P(a, 0)]));
+// soft stop: plain solid block, dovetail tab in the lid socket, tip in the clip notch; 2D is y,z from the lid plate down
+module stop_tpu() translate([0, stop_y, zt+recess]) {
+    along_x(stop_x+layer_h, stop_x+stop_t-layer_h) stop2d(0);
+    for (x = [stop_x, stop_x+stop_t-layer_h-0.01]) along_x(x, x+layer_h+0.01) stop2d(0.4);   // edge chamfer, one layer
+}
+module stop2d(d) offset(r = 0.8, $fn = 24) offset(delta = -0.8-d) {
+    dovetail(0, 0, stop_tab);
+    translate([-stop_w/2, stop_tip_h-stop_len]) square([stop_w, stop_len-stop_tip_h-stop_tab+0.01]);
+    translate([-stop_tip/2, -stop_len]) square([stop_tip, stop_len-1]);
+}
+module vat() { body(); film(); clamp(); lid(); }
+
+// @name: Case
+color([0.25, 0.45, 0.65]) case_body();
+// @name: Gasket TPU
+color([0.95, 0.35, 0.1]) translate([0, 0, lid_flip ? zt+lid_rim : lid_up]) rotate([lid_flip ? 180 : 0, 0, 0]) gasket();
+// @name: Case lid
+color([0.35, 0.6, 0.8]) translate([0, 0, lid_flip ? zt+lid_rim : lid_up]) rotate([lid_flip ? 180 : 0, 0, 0]) case_lid();
+// @name: Stop 1
+color([0.95, 0.35, 0.1]) translate([0, 0, lid_up]) stop_tpu();
+// @name: Stop 2
+color([0.95, 0.35, 0.1]) translate([0, 0, lid_up]) mirror([1, 0, 0]) stop_tpu();
+// @name: Stop 3
+color([0.95, 0.35, 0.1]) translate([0, 0, lid_up]) mirror([0, 1, 0]) stop_tpu();
+// @name: Stop 4
+color([0.95, 0.35, 0.1]) translate([0, 0, lid_up]) mirror([1, 0, 0]) mirror([0, 1, 0]) stop_tpu();
+// @name: Bolts shown
+color([0.9, 0.75, 0.2]) bolts_shown();
+// @name: Washers TPU
+color([0.95, 0.35, 0.1]) washers();
+// @name: Bolt half A
+color([0.9, 0.75, 0.2]) bolt_half_flat(1);
+// @name: Bolt half B
+color([0.85, 0.65, 0.15]) bolt_half_flat(-1);
+// @name: Low body
+if (check_vats) color("steelblue") translate([0, 0, vat_z]) body();
+// @name: Low clamp
+if (check_vats) color("dimgray") translate([0, 0, vat_z]) clamp();
+// @name: Low lid
+if (check_vats) color("orange") translate([0, 0, vat_z]) lid();
+// @name: Up body
+if (check_vats) color("steelblue") translate([0, 0, vat_z+stack_pitch]) body();
+// @name: Up clamp
+if (check_vats) color("dimgray") translate([0, 0, vat_z+stack_pitch]) clamp();
+// @name: Up lid
+if (check_vats) color("gold") translate([0, 0, vat_z+stack_pitch]) lid();
+if (!check_vats && !lid_flip) %union() { translate([0, 0, vat_z]) vat(); translate([0, 0, vat_z+stack_pitch]) vat(); }

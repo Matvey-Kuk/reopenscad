@@ -1,0 +1,13 @@
+[package]
+name = "reopenscad-form"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+reopenscad-geom = { path = "../geom" }
+reopenscad-shapes = { path = "../shapes" }
+reopenscad-analysis = { path = "../analysis" }

@@ -1,0 +1,17 @@
+// Requirements: a sensor box outdoors, 40 x 50 x 40 mm, wind of 15 m/s (54 km/h). Its mount
+//   carries 1 N sideways.
+// Decisions: sharp edges, so the air leaves the box at known places and the force can be
+//   estimated. For a rounded box the tool answers "unknown".
+// Not checked against a physical test.
+
+part("Box") translate([-20, -25, -20]) cube([40, 50, 40]);
+
+flow("storm", grid=4) wind([15, 0, 0]);
+
+check(drag("Box", setup="storm") <= 1, "the wind pushes with less than 1 N");
+
+animation("showcase") {
+    shot(view=[-60, 20], sim="storm", show="streamlines");
+    shot(4, show="pressure");
+    shot(3, show="streamlines");
+}

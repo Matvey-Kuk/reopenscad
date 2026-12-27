@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ReOpenSCAD</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/main.js">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header id="top">
+  <button id="toggle-left" class="quiet" type="button" aria-controls="left">Parts</button>
+  <div id="brand">
+    <a class="home" href="/" title="All designs opened here"><img src="icon.svg" alt="" width="18" height="18"><span>ReOpenSCAD</span></a>
+    <a class="credit" href="https://github.com/openscad/openscad/" target="_blank" rel="noreferrer noopener">Inspired by OpenSCAD</a>
+    <a class="credit" href="https://www.linkedin.com/in/motakuk/" target="_blank" rel="noreferrer noopener">Created by Matvey Kukuy</a>
+    <a class="credit" href="https://github.com/Matvey-Kuk/reopenscad" target="_blank" rel="noreferrer noopener">GitHub</a>
+    <a class="credit" href="https://github.com/Matvey-Kuk/reopenscad/tree/main/designs" target="_blank" rel="noreferrer noopener" title="Designs people have shared">Designs<span id="design-count" hidden></span></a>
+    <a class="credit" href="https://github.com/Matvey-Kuk/reopenscad/issues" target="_blank" rel="noreferrer noopener">Report issues<span id="issue-count" hidden></span></a>
+  </div>
+  <h1 id="file"></h1>
+  <button id="toggle-right" class="quiet" type="button" aria-controls="right" title="Side panel (])" aria-label="Side panel: simulations, checks, activity, comments"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 3h11a1 1 0 011 1v8a1 1 0 01-1 1h-11a1 1 0 01-1-1V4a1 1 0 011-1zM10 3v10"/></svg></button>
+</header>
+
+<main id="home" hidden></main>
+<main id="bench">
+  <aside id="left" class="col" aria-label="Parts">
+    <section id="parts"></section>
+  </aside>
+
+  <div id="stage">
+  <div id="states" role="tablist" aria-label="State shown"></div>
+  <section id="view" aria-label="Model">
+    <canvas id="gl" tabindex="0" aria-label="3D model. Drag to turn, scroll to zoom, click to comment. Arrow keys turn, plus and minus zoom, Enter clicks the middle of the view."></canvas>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <div id="pins"></div>
+
+    <div id="notice" role="alert" hidden></div>
+    <div id="agent" role="status" hidden></div>
+
+    <div id="bars">
+      <div class="bar">
+      <div class="seg" role="group" aria-label="What a click does">
+        <button type="button" data-tool="comment" title="Click a point and write (C)">Comment</button>
+        <button type="button" data-tool="measure" title="Distance between two points (M)">Measure</button>
+        <button type="button" data-tool="gap" title="Smallest distance between two parts (G)">Gap</button>
+      </div>
+      <button type="button" id="sims-open" class="solo" aria-controls="dock" title="Show a simulation on the model (L)" hidden>Simulations</button>
+      <button type="button" id="section-toggle" class="solo" title="Cut the model with a plane (S)">Section</button>
+      </div>
+      <div class="bar">
+      <div class="seg" role="group" aria-label="View from">
+        <button type="button" data-view="iso" title="Isometric (0)">Iso</button>
+        <button type="button" data-view="front" title="Front (1)">Front</button>
+        <button type="button" data-view="right" title="Right (2)">Right</button>
+        <button type="button" data-view="top" title="Top (3)">Top</button>
+      </div>
+      <button type="button" id="fit" class="solo" title="Fit the model in the view (F)">Fit</button>
+      <button type="button" id="persp" class="solo" title="Perspective (P)">Perspective</button>
+      <button type="button" id="xray" class="solo" title="See through all parts (X)">X-ray</button>
+      <button type="button" id="help-open" class="solo" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      </div>
+      <div id="tray" hidden></div>
+    </div>
+
+    <div id="legend" hidden></div>
+    <div id="redraw" role="status" hidden></div>
+
+    <div id="foot">
+      <output id="readout"></output>
+      <div id="scale"><span id="scale-text"></span><i id="scale-bar"></i></div>
+    </div>
+
+    <form id="composer" hidden>
+      <label for="composer-text" id="composer-where"></label>
+      <textarea id="composer-text" rows="2" placeholder="What should change here?"></textarea>
+      <div class="row"><span id="composer-note">Enter to pin, Esc to cancel</span><button type="submit" class="go">Pin comment</button></div>
+      <p id="composer-hint">Ask agent to pick up comments</p>
+    </form>
+
+    <div id="blank" hidden></div>
+    <div id="toast" role="status"></div>
+  </section>
+  <section id="dock" aria-label="Simulation shown" hidden></section>
+  </div>
+
+  <aside id="right" aria-label="Simulations, checks, activity and comments">
+    <div id="tabs" role="tablist" aria-label="Side panel">
+      <button type="button" role="tab" id="tab-checks" data-tab="checks" aria-controls="on-checks">Simulations &amp; Checks<b hidden></b></button>
+      <button type="button" role="tab" id="tab-general" data-tab="general" aria-controls="on-general">General &amp; Activity<i hidden></i></button>
+      <button type="button" role="tab" id="tab-comments" data-tab="comments" aria-controls="on-comments">Comments<b hidden></b></button>
+    </div>
+    <div id="on-checks" class="col" role="tabpanel" aria-labelledby="tab-checks">
+      <section id="sims" hidden></section>
+      <section id="studies" hidden></section>
+      <section id="checks"></section>
+    </div>
+    <div id="on-general" class="col" role="tabpanel" aria-labelledby="tab-general" hidden>
+      <section id="numbers" hidden></section>
+      <section id="activity"></section>
+    </div>
+    <div id="on-comments" class="col" role="tabpanel" aria-labelledby="tab-comments" hidden>
+      <section id="comments"></section>
+    </div>
+  </aside>
+</main>
+
+<div id="pop" popover aria-label="Material"></div>
+<p id="sim-said" class="sr" role="status"></p>
+<dialog id="help" aria-labelledby="help-title"></dialog>
+<noscript>This page needs JavaScript and WebGL2.</noscript>
+</body>
+</html>

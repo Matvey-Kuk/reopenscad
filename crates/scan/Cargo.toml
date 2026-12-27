@@ -1,0 +1,9 @@
+[package]
+name = "reopenscad-scan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reopenscad-geom = { path = "../geom" }
+reopenscad-analysis = { path = "../analysis" }

@@ -1,0 +1,47 @@
+// std hinge(): prints flat, folds 180 degrees and more, and the two sides never touch.
+use <std>
+
+// 1. print in place: the pin is part of leaf A
+h = hinge(40);
+part("Leaf A") h.leaf_a();
+part("Leaf B") h.leaf_b();
+
+// 2. separate pin, three knuckles, a thicker barrel; moved along the axis only, so s.axis holds
+s = hinge(30, d = 8, knuckles = 3, fit = 0.25, captive = false, pin_size = 3);
+translate([50, 0, 0]) {
+    part("Sep A") s.leaf_a();
+    part("Sep B") s.leaf_b();
+    part("Sep Pin") s.pin();
+}
+
+state("flat") { }
+state("folded") {
+    move("Leaf B", around = h.axis, angle = 180);
+    move("Sep B", around = s.axis, angle = 180);
+}
+
+check(h.pin_d == 3 && h.gap == 0.3 && s.gap == 0.25, "the component exposes its dimensions");
+
+// print in place
+check(overlap("Leaf A", "Leaf B") == 0, "printed flat, the two sides are separate");
+check(gap("Leaf A", "Leaf B") >= h.gap - 2 * $fe, "with the stated clearance everywhere");
+check(gap("Leaf A", "Leaf B") <= h.gap + 0.02, "and no more than that at the pin");
+check(travel("Leaf B", around = h.axis, angle = 200) >= 180, "leaf B folds over by 180 degrees or more");
+check(travel("Leaf B", around = h.axis, angle = 200) < 200, "until the leaves meet");
+check(travel("Leaf B", [10, 0, 0]) <= h.gap + 0.02, "the knuckles hold it along the axis");
+check(travel("Leaf B", [0, 10, 0]) <= h.gap + 0.02, "the pin holds it sideways");
+check(travel("Leaf B", [0, 0, 10]) <= h.gap + 0.02, "and upward");
+check(overlap("Leaf A", "Leaf B") == 0, "folded, nothing collides", state = "folded");
+check(gap("Leaf A", "Leaf B") >= h.gap - 2 * $fe, "folded, the clearance is kept", state = "folded");
+check(travel("Leaf B", around = h.axis, angle = -200) >= 180, "and it opens flat again", state = "folded");
+check(gap("Leaf A", "Leaf B") >= h.gap - 2 * $fe, "an empty state is the assembled arrangement", state = "flat");
+check(bounds("Leaf A")[0].z >= 0 && bounds("Leaf B")[0].z >= 0, "both sides lie on the bed");
+
+// separate pin
+check(overlap("Sep A", "Sep B") == 0 && overlap("Sep Pin", "Sep A") == 0 && overlap("Sep Pin", "Sep B") == 0, "separate pin: three separate pieces");
+check(gap("Sep Pin", "Sep B") >= s.gap - 2 * $fe && gap("Sep Pin", "Sep B") <= s.gap + 0.02, "the pin turns in leaf B with the stated clearance");
+check(gap("Sep Pin", "Sep A") >= 0.05 - 2 * $fe && gap("Sep Pin", "Sep A") <= 0.05 + 0.02, "and sits tight in leaf A");
+check(gap("Sep A", "Sep B") >= s.gap - 2 * $fe, "the leaves keep the clearance");
+check(travel("Sep B", around = s.axis, angle = 200) >= 180, "it folds over by 180 degrees or more");
+check(travel("Sep Pin", [40, 0, 0]) >= 40, "the pin slides out along the axis");
+check(overlap("Sep A", "Sep B") == 0 && overlap("Sep Pin", "Sep B") == 0, "folded, nothing collides", state = "folded");

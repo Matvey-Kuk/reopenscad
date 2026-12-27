@@ -1,0 +1,20 @@
+[package]
+name = "reopenscad-airflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reopenscad-geom = { path = "../geom" }
+
+[[bin]]
+name = "tb"
+path = "src/bin/tb.rs"
+
+[[bin]]
+name = "showcase"
+path = "src/bin/showcase.rs"
+
+[[bin]]
+name = "gb"
+path = "src/bin/gb.rs"

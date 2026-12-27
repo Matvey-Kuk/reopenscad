@@ -1,0 +1,20 @@
+// std knurl(): all three patterns stay inside the stated diameter and lose material to the grooves.
+use <std>
+
+d = 20;
+h = 12;
+depth = 0.6;
+patterns = ["diamond", "helical", "straight"];
+
+for (i = [0:2]) translate([i * 40, 0, 0]) {
+    part(str("Knob ", patterns[i])) knurl(d, h, pitch = 2, depth = depth, pattern = patterns[i]);
+    part(str("Sleeve ", patterns[i])) tube(h = h, d = d + 0.4 + 4, wall = 2);
+}
+
+for (p = patterns) {
+    check(gap(str("Knob ", p), str("Sleeve ", p)) >= 0.2 - 2 * $fe, str(p, " knurl stays inside its diameter"));
+    check(gap(str("Knob ", p), str("Sleeve ", p)) <= 0.2 + 0.02, str(p, " knurl reaches its diameter"));
+    check(volume(str("Knob ", p)) < PI * d * d / 4 * h, str(p, " knurl has grooves"));
+    check(volume(str("Knob ", p)) > PI * (d / 2 - depth) * (d / 2 - depth) * h, str(p, " grooves are no deeper than `depth`"));
+    check(travel(str("Knob ", p), [0, 0, 30]) >= 30, str(p, " knob slides out of the sleeve"));
+}

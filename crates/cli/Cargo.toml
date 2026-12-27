@@ -1,0 +1,28 @@
+[package]
+name = "reopenscad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[lib]
+name = "reopenscad"
+path = "src/lib.rs"
+# no examples in the documentation: nothing to build or link for them
+doctest = false
+
+[[bin]]
+name = "reopenscad"
+path = "src/main.rs"
+
+[dependencies]
+reopenscad-geom = { path = "../geom" }
+reopenscad-lang = { path = "../lang" }
+reopenscad-shapes = { path = "../shapes" }
+reopenscad-analysis = { path = "../analysis" }
+reopenscad-scan = { path = "../scan" }
+reopenscad-render = { path = "../render" }
+reopenscad-structure = { path = "../structure" }
+reopenscad-airflow = { path = "../airflow" }
+reopenscad-lighten = { path = "../lighten" }
+reopenscad-form = { path = "../form" }

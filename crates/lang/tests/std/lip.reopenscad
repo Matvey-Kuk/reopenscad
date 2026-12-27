@@ -1,0 +1,29 @@
+// std lip(): a tongue on the case rim and the matching groove in the lid, from one definition.
+use <std>
+
+rim = outline([corner([0, 0], r = 6), corner([60, 0], r = 6), corner([60, 40], r = 6), corner([0, 40], r = 6)]);
+wall = 4;
+height = 20;
+fit = 0.2;
+l = lip(rim, h = 2, w = 1.6, fit = fit, inset = 1.2);
+
+part("Case") difference() {
+    linear_extrude(height) polygon(rim);
+    translate([0, 0, 2]) linear_extrude(height) offset(delta = -wall) polygon(rim);
+}
+part("Lid") translate([0, 0, height]) linear_extrude(5) polygon(rim);
+
+joint("Rim") {
+    add("Case") translate([0, 0, height]) l.tongue();
+    cut("Lid") translate([0, 0, height]) l.groove();
+}
+
+// lifted by less than the tongue's height: still engaged, nothing touches
+state("lifted") move("Lid", [0, 0, 0.5]);
+
+check(overlap("Lid", "Case") == 0, "seated lid does not cut into the case");
+check(travel("Lid", [0, 0, 20]) >= 20, "lid lifts out of the groove");
+check(gap("Lid", "Case") >= fit - 2 * $fe, "groove clears the tongue by the fit", state = "lifted");
+check(gap("Lid", "Case") <= fit + 0.02, "and by no more than the fit", state = "lifted");
+check(travel("Lid", [5, 0, 0]) <= fit + 0.05, "the lip holds the lid sideways in X", state = "lifted");
+check(travel("Lid", [0, -5, 0]) <= fit + 0.05, "and in Y", state = "lifted");

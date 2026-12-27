@@ -1,0 +1,90 @@
+// The fan: the sun gear with the fan shaft, the tail cone round that shaft, the rotor, its cap, the duct and the legs.
+include <params.reopenscad>
+
+// One part: gear, shaft down through the housing's floor and the tail cone, hexagon for the rotor.
+module sun() difference() {
+    union() {
+        translate([0, 0, gear_z]) gs.sun();
+        translate([0, 0, fan_hex_z]) cylinder(h = gear_z - fan_hex_z, d = fan_shaft_d);
+        translate([0, 0, fan_end_z]) linear_extrude(hex_len) ngon(6, flats = hex_af);
+    }
+    translate([0, 0, fan_end_z]) rotate([180, 0, 0]) m3.insert();
+}
+
+// Leads the air from the housing's width in to the rotor's hub. Its lower end is the shaft's second bearing.
+tail_side = [for (i = [0 : 24]) let (t = i / 24) [rotor_hub / 2 + (body_d - rotor_hub) / 2 * (1 + cos(180 * t)) / 2, -tail_l * t]];
+module tail_cone() difference() {
+    rotate_extrude() polygon(concat([[0, 0]], tail_side, [[0, -tail_l]]));
+    hole(d = fan_shaft_d, h = tail_l + 1, fit = fit);
+    // the shaft touches only the last 10 mm
+    translate([0, 0, -tail_l + 13]) cylinder(h = tail_l, d = fan_shaft_d + 4);
+    translate([0, 0, -tail_l + 10]) cylinder(h = 3, d1 = fan_shaft_d + 2 * fit, d2 = fan_shaft_d + 4);
+    place(tail_screws) translate([0, 0, -floor_t]) { m3.insert(); insert_tip(m3); }
+}
+
+// A blade is a thin hollowed plate, twisted like a screw thread: every ring of it meets the air at a fit angle.
+// Round front edge at the top, thin rear edge at the bottom. It rises the way the crank turns, so it pushes down.
+// half the thickness at x, 0 front to 1 rear, square root at the front makes it round
+function half_t(x) = x < 0.2 ? blade_t / 2 * sqrt(1 - (1 - x / 0.2) ^ 2) : blade_t / 2 + (edge_t - blade_t) / 2 * ((x - 0.2) / 0.8) ^ 1.5;
+blade_x = [0.005, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1];
+// point of the section at radius r: x along the chord, h across it; gives [-z, y] for the frame below
+function blade_point(r, x, h) = let (b = pitch_at(r), c = (rotor_h + 3) / sin(b), u = (0.5 - x) * c, v = 4 * camber_at(r) * c * x * (1 - x) + h)
+    [-(u * sin(b) + v * cos(b)), u * cos(b) - v * sin(b)];
+function blade_section(r) = concat([for (x = blade_x) blade_point(r, x, half_t(x))],
+    [for (i = [len(blade_x) - 1 : -1 : 0]) blade_point(r, blade_x[i], -half_t(blade_x[i]))]);
+module blade() loft([for (r = [12, 16, 22, 30, 40, 50, 60, 70, 80]) [frame([r, 0, rotor_h / 2], [0, 90, 0]), blade_section(r)]]);
+
+module fan_rotor() difference() {
+    translate([0, 0, rotor_z]) union() {
+        cylinder(h = rotor_h, d = rotor_hub);
+        intersection() {
+            union() { for (k = [0 : blades - 1]) rotate(360 * k / blades) blade(); }
+            cylinder(h = rotor_h, d = rotor_d);
+        }
+    }
+    translate([0, 0, rotor_top]) hole(d = fan_shaft_d, h = rotor_top - fan_hex_z, fit = fit);
+    translate([0, 0, fan_end_z - 0.2]) linear_extrude(hex_len + 0.3) ngon(6, flats = hex_af + 0.2);
+    m3.clearance(-rotor_z + 1);
+}
+
+// Closes the air behind the hub; the rotor's bolt goes through it.
+spinner_side = [for (i = [0 : 24]) let (t = i / 24) [4.5 + (rotor_hub / 2 - 4.5) * cos(90 * t), rotor_z - spinner_l * sin(90 * t)]];
+module spinner() difference() {
+    rotate_extrude() polygon(concat([[0, rotor_z]], spinner_side, [[0, rotor_z - spinner_l]]));
+    translate([0, 0, rotor_z]) m3.clearance(spinner_l + 1);
+    translate([0, 0, rotor_bolt_z]) rotate([180, 0, 0]) cylinder(h = spinner_l, d = m3.head_d + 1);
+}
+
+// Mouth, straight part round the rotor, widening end. The four posts carry the housing's struts.
+mouth_inside = [for (a = [0 : 7.5 : 90]) [throat_r + mouth_r * (1 - cos(a)), mouth_z - mouth_r + mouth_r * sin(a)]];
+duct_side = concat([[wide_r, duct_end], [throat_r, rotor_z - 3]], mouth_inside,
+    [[throat_r + mouth_r + 1, mouth_z], [throat_r + mouth_r + 1, mouth_z - 2], [throat_r + duct_wall, mouth_z - 2.5 - mouth_r + duct_wall - 1],
+     [throat_r + duct_wall, rotor_z - 3], [wide_r + duct_wall, duct_end]]);
+module fan_duct() difference() {
+    union() {
+        rotate_extrude() polygon(duct_side);
+        // posts and the webs that join them to the duct, ending inside its wall
+        difference() {
+            for (a = foot_angles) rotate(a) {
+                translate([foot_r, 0, duct_end]) cylinder(h = -duct_end, d = leg_d);
+                translate([throat_r, -2, duct_end]) cube([foot_r - throat_r, 4, mouth_z - 2 - duct_end]);
+            }
+            rotate_extrude() polygon([[0, duct_end - 1], [wide_r + 1.1, duct_end - 1], [wide_r + 1.1, duct_end], [throat_r + 1.1, rotor_z - 3],
+                [throat_r + 1.1, mouth_z - mouth_r], [throat_r + mouth_r - 1, mouth_z - 1.4], [0, mouth_z - 1.4]]);
+        }
+    }
+    for (f = guard_bolts) {
+        translate([f.origin.x, f.origin.y, 0]) { m4.insert(); insert_tip(m4); }
+        translate([f.origin.x, f.origin.y, duct_end]) rotate([180, 0, 0]) { m4.insert(); insert_tip(m4); }
+    }
+}
+
+// Screwed under a post. The bolt's head sits deep in the foot.
+module leg() difference() {
+    translate([0, 0, -leg_len]) cylinder(h = leg_len + duct_end, d = leg_d, chamfer = 0.8);
+    translate([0, 0, duct_end]) m4.clearance(leg_len);
+    translate([0, 0, duct_end - 10]) rotate([180, 0, 0]) cylinder(h = leg_len, d = m4.head_d + 1);
+}
+
+// A cone at the blind end of the insert's hole, so that end needs no bridge.
+module insert_tip(s) translate([0, 0, -s.insert_l - 1 - s.insert_d / 2]) cylinder(h = s.insert_d / 2, d1 = 0, d2 = s.insert_d);

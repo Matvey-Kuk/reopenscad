@@ -1,0 +1,46 @@
+// Planetary gear set: sun, planets and the internal ring, from one definition.
+use <std>
+
+// The sun sits on the origin with a tooth on +X. Planet k sits at 360 * k / planets
+// degrees on a circle of radius `orbit_r`. The ring has sun_teeth + 2 * planet_teeth teeth.
+//   sun()            the sun gear, h thick, standing on z = 0
+//   planet(bore)     one planet on the origin, turned so that it meshes when moved to +X
+//   ring_cutter()    2D: what to cut out of the housing to leave the ring's teeth
+// Fields: ring_teeth, ratio (sun turns per carrier turn), orbit_r, centres (frames),
+//         planet_spin (planet turn per carrier turn, in the fixed frame), tip_d.
+component planetary(m, sun_teeth, planet_teeth, planets, h, pressure_angle = 25,
+                    backlash = 0.2, ring_play = 0.2, tip_room = 0.6) {
+    ring_teeth = sun_teeth + 2 * planet_teeth;
+    ratio      = 1 + ring_teeth / sun_teeth;
+    orbit_r    = m * (sun_teeth + planet_teeth) / 2;
+    ring_pitch_r = m * ring_teeth / 2;
+    tip_d      = 2 * (ring_pitch_r - m + ring_play);         // across the ring's tooth tips
+    root_d     = 2 * (ring_pitch_r + m + tip_room);          // across the ring's tooth roots
+    planet_spin = 1 - (ratio - 1) * sun_teeth / planet_teeth;
+    centres    = [for (k = [0 : planets - 1]) let (a = 360 * k / planets) frame([orbit_r * cos(a), orbit_r * sin(a), 0], a)];
+
+    _even = assert(sun_teeth % planets == 0 && ring_teeth % planets == 0,
+        "planetary: sun and ring teeth must both divide by the number of planets, so the planets sit evenly") true;
+
+    _sun = spur_gear(m, sun_teeth, h, pressure_angle, backlash);
+    _cut = gear_outline(m, ring_teeth, pressure_angle, 0, 0);
+
+    module sun() _sun.solid();
+
+    module planet(bore = 0) {
+        g = spur_gear(m, planet_teeth, h, pressure_angle, backlash, bore);
+        rotate(180 + 180 / planet_teeth) g.solid();
+    }
+
+    // The ring's tooth spaces are a gear outline, grown by `ring_play` for running
+    // clearance. Outside the pitch circle the spaces are deepened by `tip_room`, so the
+    // planets' tooth tips never bottom out.
+    module ring_cutter() rotate(180 / ring_teeth) {
+        offset(delta = ring_play) polygon(_cut);
+        k = (ring_pitch_r + m + tip_room) / (ring_pitch_r + m);
+        intersection() {
+            scale([k, k]) polygon(_cut);
+            difference() { circle(r = ring_pitch_r + m + tip_room + 1); circle(r = ring_pitch_r); }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+// Planet carrier above the gears, and the shaft that joins it to the crank.
+include <params.reopenscad>
+
+module carrier() difference() {
+    union() {
+        translate([0, 0, carrier_z]) linear_extrude(carrier_t, chamfer = 0.6) union() {
+            circle(d = hub_d);
+            for (f = gs.centres) slot([0, 0], [f.origin.x, f.origin.y], d = carrier_arm_w);
+        }
+        // planet pins, ending just above the floor
+        place(gs.centres) translate([0, 0, gear_z]) linear_extrude(carrier_z + 1 - gear_z, chamfer = [0.5, 0]) circle(d = pin_d);
+    }
+    // hex pocket for the shaft's head, open towards the gears
+    translate([0, 0, carrier_z - 1]) linear_extrude(head_t + 1) ngon(6, flats = head_af + 0.3);
+    translate([0, 0, carrier_z + carrier_t]) hole(d = crank_shaft_d, h = carrier_t + 1, fit = fit);
+}
+
+// Goes up through the carrier from the side of the gears; its hex head turns the carrier.
+module crank_shaft() difference() {
+    union() {
+        translate([0, 0, carrier_z]) linear_extrude(head_t) ngon(6, flats = head_af);
+        translate([0, 0, carrier_z + head_t]) cylinder(h = hex_z - carrier_z - head_t, d = crank_shaft_d);
+        translate([0, 0, hex_z]) linear_extrude(hex_len) ngon(6, flats = hex_af);
+    }
+    translate([0, 0, shaft_top]) m3.insert();
+}

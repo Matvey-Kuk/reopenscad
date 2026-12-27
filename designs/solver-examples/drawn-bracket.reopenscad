@@ -1,0 +1,119 @@
+// Requirements: wall bracket, PETG, 0.4 mm nozzle. Back plate with two 4 mm wood screws, one above
+//   the other, each through its own round boss. Arm reaches 90 mm, 50 N hanging at the tip for years,
+//   safety factor at least 2.
+// Decisions: drawn by hand over the solver's shape; `reopenscad guide drawover` tells how.
+//   Printed lying on its side (bed at -Y), so the layers run along the arm, and without supports:
+//   the bed side needs its rims cut at 45 degrees and flat feet round the screws, so the upper side
+//   gets the very same and both sides look alike. Only the screw holes differ: a pointed roof.
+//   The side view is drawn as one exact outline, then given its depth and its rims.
+//   Two chords flow out of the screw bosses and meet in the eye, one diagonal between them.
+//   Assumed: 4 walls, 40 % gyroid infill. PETG numbers are table values, the load hangs in the 6 mm eye.
+//   UNVALIDATED against a physical test.
+
+weight   = 50;        // N, hanging at the tip, for years
+reach    = 90;        // wall to the line of the load
+width    = 16;        // everything is this wide: lies flat on the bed, no supports under the arm
+plate_t  = 4;
+boss_d   = 16;
+boss_h   = 11;        // wall to the face under the screw head
+screw_z  = [6, 90];
+tip_z    = 60;
+tip_d    = 18;
+bore_d   = 6;         // cord, hook or pin the weight hangs on
+
+petg = material("PETG", infill=40, walls=4, layer=0.2);
+
+seats = [for (z = screw_z) frame([boss_h, 0, z], [0, 90, 0])];
+
+// a disc that lies on its side, seen from the front with the bed below: round on top, then 45 degree
+// flanks down to a flat foot
+module foot(d) let(s = d/2 * sin(45), f = d/2 * (sqrt(2) - 1)) union() {
+    circle(d=d);
+    polygon([[-s, -s], [-f, -d/2], [f, -d/2], [s, -s]]);
+}
+module disc(h, d) rotate([0, 90, 0]) linear_extrude(h) foot(d);
+module bosses() for (z = screw_z) translate([0, 0, z]) disc(boss_h, boss_d);
+// the plate ends round, concentric with the bosses
+module back() {
+    for (z = screw_z) translate([0, 0, z]) disc(plate_t, width);
+    translate([0, -width/2, screw_z[0]]) cube([plate_t, width, screw_z[1] - screw_z[0]]);
+    bosses();
+}
+module tip() translate([reach, 0, tip_z]) rotate([90, 0, 0]) cylinder(h=width, d=tip_d, center=true);
+// a round hole that lies on its side: its roof is a 45 degree point, so that it prints
+module drop(d) union() { circle(d=d); rotate(45) square(d/2); }
+module holes() {
+    for (z = screw_z) translate([-1, 0, z]) rotate([0, 90, 0]) linear_extrude(boss_h + 2) drop(4.5);
+    translate([reach, 0, tip_z]) rotate([90, 0, 0]) cylinder(h=width + 2, d=bore_d, center=true);
+}
+// head and screwdriver, straight in from the front
+module drivers() for (z = screw_z) translate([boss_h, 0, z]) rotate([0, 90, 0]) cylinder(h=reach + 10, d=11);
+// room the arm may use: a thicker back, and a block between the two screwdrivers, narrowing to the
+// eye. Its inner corners at the back are round.
+module flat() translate([0, width/2, 0]) rotate([90, 0, 0]) linear_extrude(width) children();
+module room() {
+    flat() offset(r=-8) offset(r=8) {
+        translate([0, screw_z[0]]) square([8, screw_z[1] - screw_z[0]]);
+        hull() { translate([0, 22]) square([35, 52]); translate([reach, tip_z]) circle(d=tip_d); }
+    }
+    for (z = screw_z) translate([0, 0, z]) disc(8, width);
+}
+module roots() for (z = [69, 14]) translate([0, -width, z]) cube([17, 2*width, 13]);
+module solid() difference() { union() { room(); bosses(); tip(); } drivers(); holes(); }
+// the lower half of the bore, where the weight hangs
+hang = [[reach - bore_d/2 - 0.1, -width/2 + 0.5, tip_z - bore_d/2 - 0.1], [reach + bore_d/2 + 0.1, width/2 - 0.5, tip_z - 1]];
+
+cell = width/12;   // of the lightening: whole cells across the width
+wall_min = 2 * 4 * 0.42;   // two stacks of 4 lines: the thinnest member that is all solid walls
+$grid = 0.7;   // strength cells, a seventh of the thinnest member
+
+part("Wall", ref=true) translate([-10, -30, -20]) cube([10, 60, 132]);
+
+cut = 2;               // 45 degree cut of all rims, the same on the bed and above
+back_t = 7;
+
+// The side view, [x, z]: where the line from p touches the eye, above it (s = 1) or below (s = -1)
+eye = [reach, tip_z];
+function touch(p, s) = let(v = eye - p, a = atan2(v[1], v[0]) + s * asin(tip_d/2 / norm(v)))
+    eye + s * tip_d/2 * [-sin(a), cos(a)];
+top = [46, 73];        // the pulled chord bends gently here, the pushed one at low
+low = [48, 28];
+module side_view() difference() {
+    polygon(outline([[0, -2], corner([boss_h, -2], r=2.6), corner([boss_h, 17.5], r=6), corner(low, r=90), touch(low, -1),
+                     arc(through=eye + [tip_d/2, 0], to=touch(top, 1)),
+                     corner(top, r=90), corner([boss_h, 77.5], r=6), corner([boss_h, 98], r=2.6), [0, 98]]));
+    // behind the diagonal, and between it and the eye
+    polygon(outline([corner([back_t, 25], r=6), corner([32, 30], r=60), corner([58.5, 38], r=5), corner([43, 51.5], r=60), corner([31, 67], r=6), corner([back_t, 70], r=6)]));
+    polygon(outline([corner([39, 66.5], r=4), corner([51, 52.5], r=60), corner([64, 41.5], r=5), corner([80.5, 57.5], r=4)]));
+}
+// its depth and its rims, alike on both sides
+module body() translate([0, width/2, 0]) rotate([90, 0, 0]) linear_extrude(width, chamfer=[cut, cut]) side_view();
+// from the front: the ends about the screws, with the foot of the bed side above as well
+module ends() rotate([0, 90, 0]) linear_extrude(reach + 20) union() {
+    for (z = screw_z) translate([-z, 0]) { foot(width); mirror([0, 1]) foot(width); }
+    translate([-screw_z[1], -width/2]) square([screw_z[1] - screw_z[0], width]);
+}
+
+part("Bracket", print=[90, 0, 0], material=petg) difference() {
+    intersection() { body(); ends(); }
+    holes();
+}
+loads("weight", lasting="sustained") {
+    screw("Bracket", at=seats, head=8, d=4.5, into="Wall");
+    force("Bracket", [0, 0, -weight], in=hang);
+}
+lighten("Bracket", setup="weight", to=0.53, min=6, grid=cell, overhang=45) {
+    within() solid();
+    keep() { back(); tip(); roots(); }
+    clear() drivers();
+}
+
+check(overlaps() == 0, "nothing overlaps");
+check(safety("Bracket", setup="weight") >= 2, "holds twice the weight for years");
+check(thinnest("Bracket") >= wall_min, "no wall thinner than two wall stacks");
+check(len(bodies("Bracket")) == 1, "one piece");
+check(overhang("Bracket") == 0, "prints lying on its side without supports");
+check(deflection("Bracket", setup="weight") <= 3, "tip sags less than 3 mm");
+check(mass("Bracket") <= 1.1 * mass("Bracket, suggested"), "about as light as the solver's shape");
+check(covers("Bracket") >= 0.75, "follows the solver's load paths");   // 0.86 to 0.99: the suggestion changes with the solver
+check(excess("Bracket") <= 0.15, "adds little of its own");

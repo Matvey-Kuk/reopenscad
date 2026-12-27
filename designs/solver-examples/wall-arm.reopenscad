@@ -1,0 +1,40 @@
+// Requirements: wall arm, carries 2 kg at its end all year. Two M4 screws. Sag under 2.5 mm.
+//   PETG, Bambu H2D, 0.4 mm nozzle.
+// Decisions: printed on its side: layers run along the arm, screws do not pull layers apart.
+//   Standing on its plate (-D 'pose=[0, -90, 0]') the arm would snap between layers.
+//   Plate 8 mm and arm 24 mm: with 6 and 20 the safety came out at 2.0, too close to call.
+
+t = 8;                          // plate thickness
+w = 16;                         // width of the arm and the plate
+d = 24;                         // height of the arm
+len = 100;                      // reach from the plate
+plate = 60;
+pose = [90, 0, 0];              // print pose
+petg = material("PETG", infill=40, walls=3, layer=0.2);
+seats = [frame([t, 0, 22], [0, 90, 0]), frame([t, 0, -22], [0, 90, 0])];   // under the heads, +Z out
+
+module arm() rotate([90, 0, 0]) linear_extrude(w, center=true) polygon(outline([
+    [0, -plate/2], [t, -plate/2], corner([t, -d/2], r=4), [t + len, -d/2],
+    [t + len, d/2], corner([t, d/2], r=4), [t, plate/2], [0, plate/2]]));
+
+part("Wall", ref=true) translate([-10, -40, -40]) cube([10, 80, 80]);
+part("Arm", print=pose, material=petg) arm();
+joint("Screws", at=seats) cut("Arm") translate([0, 0, -t]) cylinder(h=t, d=4.5);
+
+loads("shelf", lasting="sustained") {
+    screw("Arm", at=seats, head=8, d=4.5, into="Wall");
+    force("Arm", [0, 0, -weight_of(kg=2)], in=[[t + len - 10, -w/2, d/2 - 1], [t + len, w/2, d/2]]);
+}
+
+check(deflection("Arm", setup="shelf") <= 2.5, "end sags less than 2.5 mm");
+check(reaction("Arm", setup="shelf", at=[t, 0, 22]).x >= -80, "top screw pulls less than 80 N");
+check(safety("Arm", setup="shelf") >= 2, "the arm holds twice the load");
+check(overlaps() == 0, "nothing overlaps");
+
+animation("showcase") {
+    shot(view=[20, 20], sim="shelf", show="strength", exaggerate=0);   // under 2 kg, drawn straight
+    shot(3, exaggerate=10);     // it bends, drawn ten times larger than it is
+    shot(2);                    // hold: the colours show how much of the strength is used
+    shot(3, exaggerate=0);      // and back
+    shot(2);
+}

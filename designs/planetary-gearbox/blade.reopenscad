@@ -1,0 +1,20 @@
+// Is a blade of the fan strong enough when a finger stops it while the hand cranks on?
+// One blade with a slice of the hub, solved by itself: the whole rotor has too much fine detail.
+include <params.reopenscad>
+use <fan.reopenscad>
+
+petg  = material("PETG", infill = 40, walls = 4, layer = 0.2);
+hand  = 10;                                             // N on the handle, as in gearbox.reopenscad
+force_tip = hand * arm_len / gs.ratio / (rotor_d / 2 - 4);   // N, 1.5: all of the fan's torque on one tip
+
+part("Blade", material = petg) color("#4aa3c7") intersection() {
+    union() { cylinder(h = rotor_h, d = rotor_hub); blade(); }
+    translate([8, -40, 0]) cube([rotor_d / 2 - 8, 80, rotor_h]);
+}
+loads("finger", lasting = "short", grid = 0.3) {
+    fix("Blade", in = [[7.9, -20, -1], [8.1, 20, rotor_h + 1]]);
+    force("Blade", [0, -force_tip, 0], in = [[rotor_d / 2 - 9, -30, 0], [rotor_d / 2 + 1, 30, rotor_h + 1]]);
+}
+check(safety("Blade", setup = "finger") >= 2, "a blade stopped by a finger holds twice the torque of the crank");
+check(deflection("Blade", setup = "finger") <= 5, "its tip gives less than 5 mm");
+check(thickness("Blade") >= 0.6, "the thin edges are wider than the 0.4 mm nozzle");

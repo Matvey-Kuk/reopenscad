@@ -1,0 +1,31 @@
+// Requirements: screw-on cap for a garden hose test, 2 bar of water inside, tightened by hand
+//   with 1.5 N m. ASA, solid.
+// Decisions: the inner corner is rounded: that is where the lid pulls on the wall.
+//   The thread is left out of the strength model; the rim is held instead, which is on the
+//   safe side for the lid and says nothing about the thread.
+
+d = 30;                        // inside diameter
+wall = 4;
+lid = 5;
+depth = 14;
+r = 3;                         // inner corner
+bar = 0.1;                     // MPa
+R = d/2 + wall;
+
+part("Cap", print=[180, 0, 0], material=material("ASA", infill=100, walls=4))
+    rotate_extrude() polygon(outline([
+        [0, depth], corner([d/2, depth], r=r), [d/2, 0], [R, 0], [R, depth + lid], [0, depth + lid]]));
+
+rim = [[-R, -R, 0], [R, R, 0]];
+loads("water", lasting="sustained") {
+    fix("Cap", in=rim);
+    pressure("Cap", 2 * bar, in=[[-d/2, -d/2, 0.001], [d/2, d/2, depth]]);
+}
+loads("tighten", lasting="short") {
+    fix("Cap", in=rim);
+    torque("Cap", [0, 0, 1500], in=[[-R, -R, depth + lid], [R, R, depth + lid]]);
+}
+
+check(stress("Cap", setup="water") <= 5, "water: stress below 5 MPa");
+check(deflection("Cap", setup="water") <= 0.1, "water: the lid bulges less than 0.1 mm");
+check(min([for (s = ["water", "tighten"]) safety("Cap", setup=s)]) >= 2, "holds in both");

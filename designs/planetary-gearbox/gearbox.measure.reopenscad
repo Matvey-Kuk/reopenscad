@@ -1,0 +1,14 @@
+// Key numbers for the person (shown in the viewer), then the agent's table.
+// For another crank position: reopenscad measure gearbox.reopenscad --state "crank 57"
+display("Fan turns per crank turn", gs.ratio);
+display("Fan speed", fan_rpm, unit = str("rpm at ", crank_rpm, " on the crank"));
+display("Fan", rotor_d, unit = "mm");
+display("Size", [bounds("Housing")[1].x - bounds("Housing")[0].x, bounds("Housing")[1].y - bounds("Housing")[0].y, handle_top + leg_len], unit = "mm");
+display("Crank radius", arm_len, unit = "mm");
+display("Tooth clearance", gap("Planet 1", "Sun"), unit = "mm");
+display("Running fit", fit, unit = "mm per side");
+
+for (k = [1 : 3])
+    row(str("planet ", k), to_sun = gap(str("Planet ", k), "Sun"), to_ring = gap(str("Planet ", k), "Housing"));
+for (n = ["Housing", "Lid", "Carrier", "Crank shaft", "Fan rotor", "Duct", "Tail cone", "Sun", "Planet 1", "Crank arm", "Handle"])
+    row(n, volume_cm3 = volume(n) / 1000, thinnest = thickness(n));

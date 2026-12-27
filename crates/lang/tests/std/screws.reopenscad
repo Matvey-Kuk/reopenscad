@@ -1,0 +1,71 @@
+// std screw(): every hole type takes its screw with the stated clearance.
+use <std>
+
+m4 = screw("M4");
+m3 = screw(3);
+m6 = screw("M6");
+t = 12;            // plate thickness
+lift = 0.1;        // screws hover this far above their seats so that gaps can be measured
+
+module plate(x) translate([x - 10, -10, -t]) cube([20, 20, t]);
+
+// 1. plain clearance hole, M4 "normal": 4.5 mm
+part("Plate clearance") difference() { plate(0); m4.clearance(t + 1); }
+part("Pin M4") translate([0, 0, 2]) m4.bolt(t + 4, head = "none");
+check(gap("Pin M4", "Plate clearance") >= (m4.normal_d - m4.d) / 2 - 2 * $fe, "M4 passes its normal clearance hole with 0.25 per side");
+check(gap("Pin M4", "Plate clearance") <= (m4.normal_d - m4.d) / 2 + 0.02, "and the hole is no larger than stated");
+check(travel("Pin M4", [0, 0, 30]) >= 30, "M4 slides out");
+
+// 2. counterbore for an M3 socket head, sunk flush
+part("Plate counterbore") difference() { plate(30); translate([30, 0, 0]) m3.counterbore(t + 1); }
+part("Cap screw M3") translate([30, 0, -(m3.head_h + 0.2) + lift]) m3.bolt(8);
+check(gap("Cap screw M3", "Plate counterbore") >= lift - 0.01, "M3 socket head fits its counterbore");
+check(bounds("Cap screw M3")[1].z <= 0, "and sits below the surface");
+check(travel("Cap screw M3", [0, 0, 30]) >= 30, "and comes out");
+
+// 3. countersink for an M3 countersunk head
+part("Plate countersink") difference() { plate(60); translate([60, 0, 0]) m3.countersink(t + 1); }
+part("Countersunk M3") translate([60, 0, 0]) m3.bolt(8, head = "countersunk");
+check(gap("Countersunk M3", "Plate countersink") >= 0.1, "M3 countersunk head clears its cone");
+check(gap("Countersunk M3", "Plate countersink") <= 0.2 + 0.02, "by no more than the hole clearance");
+check(bounds("Countersunk M3")[1].z <= 0, "and is flush");
+
+// 4. heat-set insert hole and tap hole: gauge pins 0.1 smaller pass, 0.1 larger do not exist in the hole
+part("Plate insert") difference() { plate(90); translate([90, 0, 0]) m3.insert(); }
+part("Insert gauge") translate([90, 0, -m3.insert_l]) cylinder(h = m3.insert_l + 3, d = m3.insert_d - 0.1);
+check(gap("Insert gauge", "Plate insert") >= 0.05 - 2 * $fe, "insert hole has the stated diameter");
+check(gap("Insert gauge", "Plate insert") <= 0.05 + 0.02, "insert hole is not oversize");
+check(travel("Insert gauge", [0, 0, -5]) <= 1 + 0.02, "insert hole is 1 deeper than the insert");
+
+part("Plate tap") difference() { plate(120); translate([120, 0, 0]) m3.tap(8); }
+part("Tap gauge") translate([120, 0, -6]) cylinder(h = 10, d = m3.tap_d - 0.1);
+check(gap("Tap gauge", "Plate tap") >= 0.05 - 2 * $fe, "tap hole is d - pitch");
+check(gap("Tap gauge", "Plate tap") <= 0.05 + 0.02, "tap hole is not oversize");
+
+// 5. nut trap
+part("Plate nut") difference() { plate(150); translate([150, 0, 0]) m4.nut_trap(); }
+part("Nut M4") translate([150, 0, -m4.nut_h - 0.1]) m4.nut();
+check(gap("Nut M4", "Plate nut") >= 0.1 - 0.01, "M4 nut drops into its trap");
+check(travel("Nut M4", [3, 0, 0]) <= 0.2 / cos(30) + 0.03, "and cannot slide sideways");
+check(travel("Nut M4", [0, 0, 20]) >= 20, "but lifts out");
+
+// 6. modelled thread: an M6 rod screws through the threaded hole and does not pull straight out
+part("Plate thread") difference() { plate(180); translate([180, 0, 0]) m6.threaded(t + 1); }
+part("Rod M6") translate([180, 0, -t - 2]) thread(d = m6.d, pitch = m6.pitch, h = t + 6, fit = 0);
+check(overlap("Rod M6", "Plate thread") == 0, "M6 thread does not cut into the threaded hole");
+check(gap("Rod M6", "Plate thread") > 0.05, "there is play in the thread");
+check(travel("Rod M6", [0, 0, 10]) < 1, "the thread holds: no straight pull");
+check(travel("Rod M6", [0, 0, 10], turn = 360 / m6.pitch) >= 10, "but it screws out");
+
+// 7. threaded bolt in a threaded hole, default fits: an M3 screw through a 2 mm cover into a 5 mm plate
+part("Plate M3 thread") difference() { translate([200, -10, -5]) cube([20, 20, 5]); translate([210, 0, 0]) m3.threaded(6); }
+part("Bolt M3") translate([210, 0, 2]) m3.bolt(6, threaded = true, lift = 2);
+check(overlap("Bolt M3", "Plate M3 thread") == 0, "a threaded M3 bolt does not cut into its threaded hole");
+check(gap("Bolt M3", "Plate M3 thread") > 0.02, "there is play in the M3 thread");
+check(travel("Bolt M3", [0, 0, 10]) < m3.pitch, "the M3 thread engages: no straight pull");
+check(travel("Bolt M3", [0, 0, -10]) < m3.pitch, "and no straight push");
+check(travel("Bolt M3", [0, 0, 4], turn = 360 / m3.pitch, about = [210, 0, 0]) >= 4, "but it screws out");
+// a smooth shank in the same hole collides, which is why bolt() has threaded = true
+part("Plate M3 smooth") difference() { translate([230, -10, -5]) cube([20, 20, 5]); translate([240, 0, 0]) m3.threaded(6); }
+part("Smooth M3") translate([240, 0, 2]) m3.bolt(6);
+check(overlap("Smooth M3", "Plate M3 smooth") > 0, "a smooth shank overlaps a threaded hole");
