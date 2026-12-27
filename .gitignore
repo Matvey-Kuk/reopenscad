@@ -29,7 +29,7 @@ LOG.md
 /designs/**/*.3mf
 /designs/**/*.stl
 /designs/**/*.png
-!/designs/**/*.preview.png
+!/designs/*/preview.png
 
 # Agent instructions and local secrets
 CLAUDE.md
