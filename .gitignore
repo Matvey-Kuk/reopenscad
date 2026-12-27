@@ -21,6 +21,7 @@ LOG.md
 
 # Designs: only the ones listed here are published
 /designs/*
+!/designs/README.md
 !/designs/solver-examples/
 !/designs/planetary-gearbox/
 !/designs/formlabs-studio-1-cases/
@@ -28,6 +29,7 @@ LOG.md
 /designs/**/*.3mf
 /designs/**/*.stl
 /designs/**/*.png
+!/designs/**/*.preview.png
 
 # Agent instructions and local secrets
 CLAUDE.md
